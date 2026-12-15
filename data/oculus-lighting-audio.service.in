@@ -1,0 +1,12 @@
+[Unit]
+Description=Lights that follow the music
+PartOf=gnome-session-initialized.target
+After=gnome-session-initialized.target
+
+[Service]
+ExecStart=@libexecdir@/oculus-lighting-audio
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=gnome-session-initialized.target

@@ -1,0 +1,71 @@
+config = configuration_data()
+config.set_quoted('LOCALEDIR', prefix / get_option('localedir'))
+config.set_quoted('GETTEXT_PACKAGE', meson.project_name())
+config_vala = configure_file(input: 'Config.vala.in', output: 'Config.vala', configuration: config)
+
+if get_option('services')
+    spectrum_sources = files('audio/Spectrum.vala')
+
+    daemon_lib_sources = common_sources + files(
+        'daemon/Engine.vala',
+        'daemon/Protocol.vala',
+        'daemon/SdkClient.vala',
+        'daemon/Store.vala',
+    )
+    daemon_deps = common_deps + [
+        dependency('gio-unix-2.0'),
+        dependency('gudev-1.0'),
+        dependency('polkit-gobject-1'),
+        valac.find_library('posix'),
+    ]
+
+    executable('oculus-lightingd', daemon_lib_sources, files('daemon/Main.vala', 'daemon/Service.vala'),
+               dependencies: daemon_deps, install: true, install_dir: libexecdir)
+
+    executable('oculus-lighting-audio', [files('audio/Main.vala'), spectrum_sources],
+               dependencies: common_deps, install: true, install_dir: libexecdir)
+endif
+
+if get_option('plug') or get_option('app')
+    ui_sources = common_sources + files(
+        'ui/Client.vala',
+        'ui/ColorRow.vala',
+        'ui/EffectControls.vala',
+    )
+    ui_deps = common_deps + [
+        dependency('gtk4', version: '>=4.14'),
+        dependency('granite-7', version: '>=7.6.0'),
+    ]
+endif
+
+if get_option('plug')
+    switchboard_dep = dependency('switchboard-3')
+    plugsdir = switchboard_dep.get_variable(
+        pkgconfig: 'plugsdir',
+        pkgconfig_define: ['libdir', prefix / get_option('libdir')]
+    )
+
+    shared_module(
+        'lighting',
+        ui_sources + files('plug/DevicePage.vala', 'plug/DevicesView.vala', 'plug/Plug.vala'),
+        config_vala,
+        dependencies: ui_deps + [
+            dependency('gio-unix-2.0'),
+            dependency('gee-0.8'),
+            dependency('libadwaita-1'),
+            switchboard_dep,
+        ],
+        install: true,
+        install_dir: plugsdir / 'hardware'
+    )
+endif
+
+if get_option('app')
+    executable(
+        meson.project_name(),
+        ui_sources + files('app/Application.vala', 'app/DeviceCanvas.vala', 'app/DevicePane.vala', 'app/MainWindow.vala'),
+        config_vala,
+        dependencies: ui_deps + [dependency('libadwaita-1')],
+        install: true
+    )
+endif

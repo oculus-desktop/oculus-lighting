@@ -1,0 +1,23 @@
+app-id: com.oculusdesktop.Lighting
+runtime: com.oculusdesktop.Platform
+runtime-version: '27.0'
+sdk: com.oculusdesktop.Sdk
+command: com.oculusdesktop.Lighting
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Everything goes through the lighting service on the host: no hardware, network, audio or file access here
+  - --system-talk-name=com.oculusdesktop.Lighting1
+
+modules:
+  - name: lighting
+    buildsystem: meson
+    config-opts:
+      - -Dservices=false
+      - -Dplug=false
+    sources:
+      - type: dir
+        path: .

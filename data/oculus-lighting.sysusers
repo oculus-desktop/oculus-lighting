@@ -1,0 +1,3 @@
+u oculus-lighting - "Lighting control" /var/lib/oculus-lighting
+g oculus-rgb -
+m oculus-lighting oculus-rgb

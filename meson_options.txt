@@ -1,0 +1,3 @@
+option('services', type: 'boolean', value: true, description: 'The system service and the music listener')
+option('plug', type: 'boolean', value: true, description: 'The System Settings page')
+option('app', type: 'boolean', value: true, description: 'The Lighting app')

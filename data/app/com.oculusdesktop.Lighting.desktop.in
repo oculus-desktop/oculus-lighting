@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lighting
+GenericName=RGB Lighting
+Comment=Set the colors of keyboard and computer lights
+Keywords=rgb;led;backlight;keyboard;color;openrgb;
+Exec=com.oculusdesktop.Lighting
+Icon=com.oculusdesktop.Lighting
+Terminal=false
+StartupNotify=true
+Categories=GTK;Settings;HardwareSettings;

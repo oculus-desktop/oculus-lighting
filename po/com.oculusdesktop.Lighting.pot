@@ -1,0 +1,286 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the com.oculusdesktop.Lighting package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: com.oculusdesktop.Lighting\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 22:30-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/app/DeviceCanvas.vala:42
+msgid "Lights of the device"
+msgstr ""
+
+#: src/app/DevicePane.vala:41 src/app/DevicePane.vala:43
+msgid "Lights on"
+msgstr ""
+
+#: src/app/DevicePane.vala:61
+msgid ""
+"Click or drag over lights to paint them. Hold Ctrl to add to the selection."
+msgstr ""
+
+#: src/app/DevicePane.vala:76
+msgid "Remove Paint"
+msgstr ""
+
+#: src/app/DevicePane.vala:89
+msgid "Number of Lights"
+msgstr ""
+
+#: src/app/DevicePane.vala:90
+msgid "How many are on the strip or fan plugged in here"
+msgstr ""
+
+#: src/app/DevicePane.vala:181
+msgid "Whole Device"
+msgstr ""
+
+#: src/app/DevicePane.vala:213
+msgid "Select a Device"
+msgstr ""
+
+#: src/app/DevicePane.vala:226
+#, c-format
+msgid "%d Device"
+msgid_plural "%d Devices"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/app/DevicePane.vala:249
+#, c-format
+msgid "%d Light"
+msgid_plural "%d Lights"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/app/MainWindow.vala:42 src/plug/Plug.vala:19
+#: data/app/com.oculusdesktop.Lighting.desktop.in:3
+#: data/app/com.oculusdesktop.Lighting.metainfo.xml.in:6
+msgid "Lighting"
+msgstr ""
+
+#: src/app/MainWindow.vala:53
+msgid "Devices"
+msgstr ""
+
+#: src/app/MainWindow.vala:55
+msgid "Select All"
+msgstr ""
+
+#: src/app/MainWindow.vala:56
+msgid "Give every device the same effect"
+msgstr ""
+
+#: src/app/MainWindow.vala:91 src/app/MainWindow.vala:132
+#: src/plug/DevicesView.vala:25 src/plug/DevicesView.vala:104
+msgid "Looking for Lights…"
+msgstr ""
+
+#: src/app/MainWindow.vala:135 src/plug/DevicesView.vala:107
+msgid "Lighting Is Not Available"
+msgstr ""
+
+#: src/app/MainWindow.vala:136 src/plug/DevicesView.vala:108
+msgid "The lighting service is not running. Restarting the computer may help."
+msgstr ""
+
+#: src/app/MainWindow.vala:138 src/plug/DevicesView.vala:110
+msgid "No Lights Found"
+msgstr ""
+
+#: src/app/MainWindow.vala:139 src/plug/DevicesView.vala:111
+msgid ""
+"Connect a device with lights. Not every keyboard or computer lets its lights "
+"be controlled."
+msgstr ""
+
+#: src/plug/DevicePage.vala:61
+msgid "Customize in Lighting…"
+msgstr ""
+
+#: src/plug/DevicePage.vala:74
+msgid "Motherboard and Memory Lights"
+msgstr ""
+
+#: src/plug/DevicePage.vala:75
+msgid ""
+"Turn off if your computer misbehaves. Finding these lights means talking to "
+"hardware that some makers do not document."
+msgstr ""
+
+#: src/plug/DevicePage.vala:126
+msgid "Not changed"
+msgstr ""
+
+#: src/plug/DevicePage.vala:128
+msgid "Off"
+msgstr ""
+
+#: src/plug/DevicePage.vala:133
+#, c-format
+msgid "%d device"
+msgid_plural "%d devices"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plug/DevicesView.vala:129
+msgid "All Devices"
+msgstr ""
+
+#: src/plug/Plug.vala:20 data/app/com.oculusdesktop.Lighting.desktop.in:5
+#: data/app/com.oculusdesktop.Lighting.metainfo.xml.in:7
+msgid "Set the colors of keyboard and computer lights"
+msgstr ""
+
+#: src/plug/Plug.vala:48
+msgid "Keyboard backlight color"
+msgstr ""
+
+#: src/plug/Plug.vala:49
+msgid "RGB effects"
+msgstr ""
+
+#: src/ui/ColorRow.vala:38
+msgid "Custom Color"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "White"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Red"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Orange"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Yellow"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Green"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Cyan"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Blue"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Purple"
+msgstr ""
+
+#: src/ui/ColorRow.vala:55
+msgid "Pink"
+msgstr ""
+
+#: src/ui/EffectControls.vala:36
+msgid "Effect"
+msgstr ""
+
+#: src/ui/EffectControls.vala:38
+msgid ""
+"Follows whatever this computer is playing. Shows the color alone when it is "
+"quiet."
+msgstr ""
+
+#: src/ui/EffectControls.vala:46
+msgid "Color"
+msgstr ""
+
+#: src/ui/EffectControls.vala:50
+msgid "Second Color"
+msgstr ""
+
+#: src/ui/EffectControls.vala:54
+msgid "Brightness"
+msgstr ""
+
+#: src/ui/EffectControls.vala:58
+msgid "Speed"
+msgstr ""
+
+#: src/ui/EffectControls.vala:130
+msgid "Solid Color"
+msgstr ""
+
+#: src/ui/EffectControls.vala:131
+msgid "Breathing"
+msgstr ""
+
+#: src/ui/EffectControls.vala:132
+msgid "Color Cycle"
+msgstr ""
+
+#: src/ui/EffectControls.vala:133
+msgid "Rainbow Wave"
+msgstr ""
+
+#: src/ui/EffectControls.vala:134
+msgid "Gradient Sweep"
+msgstr ""
+
+#: src/ui/EffectControls.vala:135
+msgid "Twinkle"
+msgstr ""
+
+#: src/ui/EffectControls.vala:136
+msgid "Music: Spectrum"
+msgstr ""
+
+#: src/ui/EffectControls.vala:137
+msgid "Music: Beat Pulse"
+msgstr ""
+
+#: src/ui/EffectControls.vala:138
+msgid "Music: Level Meter"
+msgstr ""
+
+#: src/ui/EffectControls.vala:139
+#, c-format
+msgid "%s (built into the device)"
+msgstr ""
+
+#: data/app/com.oculusdesktop.Lighting.desktop.in:4
+msgid "RGB Lighting"
+msgstr ""
+
+#: data/app/com.oculusdesktop.Lighting.desktop.in:6
+msgid "rgb;led;backlight;keyboard;color;openrgb;"
+msgstr ""
+
+#: data/app/com.oculusdesktop.Lighting.metainfo.xml.in:9
+msgid ""
+"Choose colors and effects for the lights of your keyboard, computer and "
+"accessories, paint single keys, and make lights follow the music you play."
+msgstr ""
+
+#: data/app/com.oculusdesktop.Lighting.metainfo.xml.in:13
+msgid "Oculus Desktop"
+msgstr ""
+
+#: data/com.oculusdesktop.lighting.policy:9
+msgid "Change the computer's lighting"
+msgstr ""
+
+#: data/com.oculusdesktop.lighting.policy:10
+msgid "Authentication is required to change the lighting"
+msgstr ""
