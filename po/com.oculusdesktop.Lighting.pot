@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: com.oculusdesktop.Lighting\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 22:30-0500\n"
+"POT-Creation-Date: 2026-12-15 00:00-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -106,29 +106,49 @@ msgid ""
 "be controlled."
 msgstr ""
 
-#: src/plug/DevicePage.vala:61
+#: src/plug/DevicePage.vala:70
+msgid "Installing Lighting…"
+msgstr ""
+
+#: src/plug/DevicePage.vala:73
 msgid "Customize in Lighting…"
 msgstr ""
 
-#: src/plug/DevicePage.vala:74
+#: src/plug/DevicePage.vala:75
+msgid "Install Lighting App"
+msgstr ""
+
+#: src/plug/DevicePage.vala:91
+msgid "Lighting could not be opened"
+msgstr ""
+
+#: src/plug/DevicePage.vala:91
+msgid "Lighting could not be installed"
+msgstr ""
+
+#: src/plug/DevicePage.vala:92
+msgid "Check your internet connection and try again."
+msgstr ""
+
+#: src/plug/DevicePage.vala:106
 msgid "Motherboard and Memory Lights"
 msgstr ""
 
-#: src/plug/DevicePage.vala:75
+#: src/plug/DevicePage.vala:107
 msgid ""
 "Turn off if your computer misbehaves. Finding these lights means talking to "
 "hardware that some makers do not document."
 msgstr ""
 
-#: src/plug/DevicePage.vala:126
+#: src/plug/DevicePage.vala:158
 msgid "Not changed"
 msgstr ""
 
-#: src/plug/DevicePage.vala:128
+#: src/plug/DevicePage.vala:160
 msgid "Off"
 msgstr ""
 
-#: src/plug/DevicePage.vala:133
+#: src/plug/DevicePage.vala:165
 #, c-format
 msgid "%d device"
 msgid_plural "%d devices"

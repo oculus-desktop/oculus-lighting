@@ -47,7 +47,7 @@ if get_option('plug')
 
     shared_module(
         'lighting',
-        ui_sources + files('plug/DevicePage.vala', 'plug/DevicesView.vala', 'plug/Plug.vala'),
+        ui_sources + files('plug/AppInstaller.vala', 'plug/DevicePage.vala', 'plug/DevicesView.vala', 'plug/Plug.vala'),
         config_vala,
         dependencies: ui_deps + [
             dependency('gio-unix-2.0'),

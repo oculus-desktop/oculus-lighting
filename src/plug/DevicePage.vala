@@ -5,12 +5,11 @@
 
 /* One device, or with an empty key all of them */
 public class Lighting.DevicePage : Switchboard.SettingsPage {
-    private const string APP_ID = "com.oculusdesktop.Lighting";
-
     public Client client { get; construct; }
     public string key { get; construct; }
 
     private EffectControls controls;
+    private Gtk.Button app_button;
     private Gtk.Switch? detection_switch;
     private bool loading = false;
 
@@ -55,17 +54,50 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
             }
         });
 
-        // The app arrives with the first boot's downloads, so it may not be there
-        var app = new DesktopAppInfo (APP_ID + ".desktop");
-        if (app != null) {
-            var button = add_button (_("Customize in Lighting…"));
-            button.clicked.connect (() => {
-                try {
-                    app.launch (null, get_display ().get_app_launch_context ());
-                } catch (Error e) {
-                    warning ("Opening Lighting: %s", e.message);
-                }
-            });
+        app_button = add_button ("");
+        app_button.clicked.connect (() => open_or_install.begin ());
+        AppInstaller.get_default ().changed.connect (update_app_button);
+        update_app_button ();
+    }
+
+    /* The app is not part of the system: the button installs it, and opens it from then on */
+    private void update_app_button () {
+        unowned var installer = AppInstaller.get_default ();
+        app_button.sensitive = !installer.installing;
+        if (installer.installing) {
+            var box = new Gtk.Box (HORIZONTAL, 6);
+            box.append (new Gtk.Spinner () { spinning = true });
+            box.append (new Gtk.Label (_("Installing Lighting…")));
+            app_button.child = box;
+        } else if (installer.app != null) {
+            app_button.label = _("Customize in Lighting…");
+        } else {
+            app_button.label = _("Install Lighting App");
+        }
+    }
+
+    private async void open_or_install () {
+        unowned var installer = AppInstaller.get_default ();
+        var app = installer.app;
+        try {
+            if (app != null) {
+                app.launch (null, get_display ().get_app_launch_context ());
+            } else {
+                yield installer.install ();
+            }
+        } catch (Error e) {
+            warning ("Lighting app: %s", e.message);
+            var dialog = new Granite.MessageDialog.with_image_from_icon_name (
+                app != null ? _("Lighting could not be opened") : _("Lighting could not be installed"),
+                app != null ? "" : _("Check your internet connection and try again."),
+                "dialog-error"
+            ) {
+                modal = true,
+                transient_for = (Gtk.Window) get_root ()
+            };
+            dialog.show_error_details (e.message);
+            dialog.response.connect (() => dialog.destroy ());
+            dialog.present ();
         }
     }
 
