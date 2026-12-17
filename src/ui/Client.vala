@@ -31,6 +31,31 @@ public class Lighting.DeviceInfo : Object {
         get { return device.key; }
     }
 
+    /* A header that can be any length does not know how many lights are plugged into it, so until it is told, effects
+     * have nothing to show on. A deliberate single light counts as told. */
+    public bool zone_unset (uint zone) {
+        if (zone >= device.zones.length || !device.zones[zone].resizable) {
+            return false;
+        }
+
+        var told = settings != null && settings.sizes.contains (zone);
+        var size = told ? settings.sizes.lookup (zone) : device.zones[zone].leds_count;
+        return size == 0 || (!told && size <= 1);
+    }
+
+    /* Some header here has not been told its length */
+    public bool has_unset_zone {
+        get {
+            for (uint i = 0; i < device.zones.length; i++) {
+                if (zone_unset (i)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     public string icon_name {
         owned get {
             switch (device.kind) {

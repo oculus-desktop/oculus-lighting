@@ -290,7 +290,7 @@ public class Lighting.DevicePane : Gtk.Box {
                 var size = chosen ? asked.clamp (info.leds_min, info.leds_max) : info.leds_count;
                 size_spin.value = size;
                 // A header cannot count what is plugged into it, so until it is told there is nothing to show effects on
-                unset = size == 0 || (!chosen && size <= 1);
+                unset = single.zone_unset ((uint) zone);
                 setup_hint.visible = unset && painted.length == 0;
             }
 

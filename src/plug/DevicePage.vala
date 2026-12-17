@@ -9,6 +9,7 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
     public string key { get; construct; }
 
     private EffectControls controls;
+    private Gtk.Label setup_note;
     private Gtk.Button app_button;
     private Gtk.Switch? detection_switch;
     private bool loading = false;
@@ -28,7 +29,15 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
         controls = new EffectControls ();
         controls.change.connect ((values) => client.change (keys (), values));
 
+        setup_note = new Gtk.Label (_("Some lights here need to know how many there are before effects show on them. Set the number in the Lighting app.")) {
+            wrap = true,
+            xalign = 0,
+            visible = false
+        };
+        setup_note.add_css_class (Granite.CssClass.DIM);
+
         var box = new Gtk.Box (VERTICAL, 18);
+        box.append (setup_note);
         box.append (controls);
 
         if (key == "") {
@@ -149,6 +158,12 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
             detection_switch.active = client.detect_smbus;
         }
 
+        bool unset = false;
+        foreach (unowned var info in devices) {
+            unset = unset || info.has_unset_zone;
+        }
+
+        setup_note.visible = unset;
         controls.schemes = client.api_version >= 2;
         controls.load (devices);
         loading = false;
