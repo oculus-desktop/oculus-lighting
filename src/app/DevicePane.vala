@@ -258,7 +258,11 @@ public class Lighting.DevicePane : Gtk.Box {
             if (info.resizable) {
                 size_box.visible = painted.length == 0;
                 size_spin.set_range (info.leds_min, info.leds_max);
-                size_spin.value = info.leds_count;
+                // What was asked for, not what the server reports yet: it takes a moment to catch up, and showing the
+                // old count meant every click started again from it
+                var asked = single.settings != null ? single.settings.sizes.lookup ((uint) zone) : 0;
+                size_spin.value = asked > 0 || (single.settings != null && single.settings.sizes.contains ((uint) zone))
+                    ? asked.clamp (info.leds_min, info.leds_max) : info.leds_count;
             }
 
             controls.zone_only = true;
