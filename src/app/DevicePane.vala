@@ -138,7 +138,9 @@ public class Lighting.DevicePane : Gtk.Box {
         controls.change.connect (apply);
         controls.audio_source_picked.connect ((id) => client.choose_audio_source.begin (id));
         controls.audio_tuned.connect ((delay, gain) => client.tune_audio.begin (delay, gain));
-        controls.levels_func = () => client.audio_levels ();
+        controls.levels_func = () => {
+            return client.audio_levels ();
+        };
         canvas.selection_changed.connect (() => refresh ());
         paint_row.picked.connect ((color) => paint (Colors.to_hex (color)));
         clear.clicked.connect (() => paint (null));

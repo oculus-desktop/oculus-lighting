@@ -30,7 +30,9 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
         controls.change.connect ((values) => client.change (keys (), values));
         controls.audio_source_picked.connect ((id) => client.choose_audio_source.begin (id));
         controls.audio_tuned.connect ((delay, gain) => client.tune_audio.begin (delay, gain));
-        controls.levels_func = () => client.audio_levels ();
+        controls.levels_func = () => {
+            return client.audio_levels ();
+        };
 
         setup_note = new Gtk.Label (_("Some lights here need to know how many there are before effects show on them. Set the number in the Lighting app.")) {
             wrap = true,

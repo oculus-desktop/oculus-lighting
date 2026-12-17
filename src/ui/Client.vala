@@ -281,7 +281,8 @@ public class Lighting.Client : Object {
         }
 
         foreach (unowned string name in values.get_members ()) {
-            var node = values.get_member (name);
+            /* Owned by @values; a plain var would free it */
+            unowned var node = values.get_member (name);
             if (node.get_node_type () == Json.NodeType.OBJECT && entry.change.has_member (name)) {
                 var merged = entry.change.get_object_member (name);
                 var more = node.get_object ();

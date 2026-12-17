@@ -124,9 +124,8 @@ namespace Lighting {
 
             try {
                 var list = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE, "pw-link", "-o");
-                string? output;
-                yield list.communicate_utf8_async (null, null, out output, null);
-                foreach (unowned string line in (output ?? "").split ("\n")) {
+                var output = yield read_text (list);
+                foreach (unowned string line in output.split ("\n")) {
                     foreach (unowned string node in app.nodes) {
                         if (line.has_prefix (node + ":output_")) {
                             // "File exists" when it is already linked: fine
@@ -149,6 +148,20 @@ namespace Lighting {
             }
         }
 
+        /* A program's output. Device names are not always valid UTF-8 (a headset called "Pok\xe9mon"), so bad bytes are
+         * replaced rather than failing the whole read. */
+        private async string read_text (Subprocess process) throws Error {
+            Bytes? output;
+            yield process.communicate_async (null, null, out output, null);
+            if (output == null || output.length == 0) {
+                return "";
+            }
+
+            var text = new StringBuilder ();
+            text.append_len ((string) output.get_data (), (ssize_t) output.length);
+            return text.str.make_valid ();
+        }
+
         /* Looks for what can be listened to, and tells the service when that is different */
         private async void scan () {
             if (scanning) {
@@ -158,9 +171,8 @@ namespace Lighting {
             scanning = true;
             try {
                 var dump = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE, "pw-dump");
-                string? output;
-                yield dump.communicate_utf8_async (null, null, out output, null);
-                if (output != null) {
+                var output = yield read_text (dump);
+                if (output != "") {
                     known = AudioSources.parse (output);
                     var text = AudioSources.to_json (known);
                     if (text != published) {
