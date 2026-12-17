@@ -12,7 +12,8 @@ public class Lighting.Service : Object {
     /* Devices or their settings are different: call GetDevices again */
     public signal void changed ();
 
-    public uint api_version { get { return 1; } }
+    /* 2: color schemes, the "palette" setting */
+    public uint api_version { get { return 2; } }
     public bool available { get { return engine.client.connected; } }
     public bool detecting { get { return engine.detecting; } }
     public bool detect_smbus { get { return engine.store.detect_smbus; } }

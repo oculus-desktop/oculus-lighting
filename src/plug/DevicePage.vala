@@ -149,6 +149,7 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
             detection_switch.active = client.detect_smbus;
         }
 
+        controls.schemes = client.api_version >= 2;
         controls.load (devices);
         loading = false;
 

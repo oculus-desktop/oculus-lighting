@@ -11,6 +11,7 @@ private interface Lighting.Remote : Object {
     public abstract bool available { get; }
     public abstract bool detecting { get; }
     public abstract bool detect_smbus { get; }
+    public abstract uint api_version { get; }
 
     public abstract async string get_devices () throws Error;
     public abstract async void set_devices (string[] keys, string change) throws Error;
@@ -131,6 +132,8 @@ public class Lighting.Client : Object {
     public bool available { get; private set; }
     public bool detecting { get; private set; }
     public bool detect_smbus { get; private set; default = true; }
+    /* What the service understands: 2 has color schemes. An older one has none, so none are offered. */
+    public uint api_version { get; private set; default = 1; }
     /* Set once the first answer is in, so views don't flash "nothing found" */
     public bool loaded { get; private set; }
 
@@ -192,6 +195,7 @@ public class Lighting.Client : Object {
                 available = remote.available;
                 detecting = remote.detecting;
                 detect_smbus = remote.detect_smbus;
+                api_version = remote.api_version;
             } catch (Error e) {
                 debug ("Listing devices: %s", e.message);
                 available = false;

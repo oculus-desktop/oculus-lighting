@@ -31,6 +31,7 @@ if get_option('plug') or get_option('app')
         'ui/Client.vala',
         'ui/ColorRow.vala',
         'ui/EffectControls.vala',
+        'ui/PaletteRow.vala',
     )
     ui_deps = common_deps + [
         dependency('gtk4', version: '>=4.14'),
@@ -63,7 +64,7 @@ endif
 if get_option('app')
     executable(
         meson.project_name(),
-        ui_sources + files('app/Application.vala', 'app/DeviceCanvas.vala', 'app/DevicePane.vala', 'app/MainWindow.vala'),
+        ui_sources + files('app/Application.vala', 'app/DeviceCanvas.vala', 'app/DevicePane.vala', 'app/FindEndDialog.vala', 'app/MainWindow.vala'),
         config_vala,
         dependencies: ui_deps + [dependency('libadwaita-1')],
         install: true

@@ -127,6 +127,164 @@ private void test_effects () {
     }
 }
 
+/* Music that stays loud still has to show when it gets louder, and a hit has to stand out from what came before */
+private void test_loudness () {
+    var spectrum = new Spectrum ();
+    var block = new double[Spectrum.SAMPLES];
+    double[] levels = {};
+    double quiet_loudness = 1;
+    double jump_loudness = 0;
+    double steady_hit = 1;
+    for (int n = 0; n < 120; n++) {
+        // A quiet passage, then a loud one from block 60
+        var amplitude = n < 60 ? 0.05 : 0.5;
+        for (int i = 0; i < block.length; i++) {
+            block[i] = amplitude * Math.sin (2 * Math.PI * 200 * (n * block.length + i) / Spectrum.RATE);
+        }
+
+        levels = spectrum.levels (block);
+        if (n == 58) {
+            quiet_loudness = levels[Spectrum.BANDS];
+        }
+
+        if (n == 62) {
+            jump_loudness = levels[Spectrum.BANDS];
+        }
+
+        if (n == 100) {
+            steady_hit = levels[Spectrum.BANDS + 1];
+        }
+    }
+
+    // Steady music sits in the middle, getting louder reads as louder, and nothing is hitting once it has settled
+    assert (quiet_loudness > 0.3 && quiet_loudness < 0.7);
+    assert (jump_loudness > quiet_loudness + 0.3);
+    assert (steady_hit < 0.2);
+
+    // Silence gives nothing at all
+    var quiet = new Spectrum ();
+    foreach (var level in quiet.levels (new double[Spectrum.SAMPLES])) {
+        assert (level == 0);
+    }
+}
+
+private void test_rainbow_pulse () {
+    var settings = settings_from ("""{"effect":"rainbow-pulse"}""");
+    var positions = strip (8);
+    assert (EFFECT_RAINBOW_PULSE in SOFTWARE_EFFECTS && is_music_effect (EFFECT_RAINBOW_PULSE));
+
+    // The rainbow runs round the strip, whatever the music does
+    var loud = Effects.render (positions, settings, 0, music (0.9, 0.9, 1.0, 0.0), 1.0);
+    assert (loud[0] != loud[4] && loud[2] != loud[6]);
+
+    // Quiet and loud are far apart, but the rainbow never goes fully dark
+    var soft = Effects.render (positions, settings, 0, music (0.3, 0.3, 0.1, 0.0), 1.0);
+    uint32 soft_sum = 0;
+    uint32 loud_sum = 0;
+    for (int i = 0; i < 8; i++) {
+        assert (brightness (soft[i]) > 0);
+        soft_sum += brightness (soft[i]);
+        loud_sum += brightness (loud[i]);
+    }
+
+    assert (loud_sum > soft_sum * 2);
+
+    // A hit moves the rainbow on
+    var still = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 0.0), 1.0);
+    var struck = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 1.0), 1.0);
+    assert (still[0] != struck[0]);
+
+    // It sweeps with time, and in silence still shows a (dimmer) rainbow
+    var later = Effects.render (positions, settings, 1.0, music (0.9, 0.9, 1.0, 0.0), 1.0);
+    assert (loud[0] != later[0]);
+    var quiet = Effects.render (positions, settings, 0, {}, 1.0);
+    assert (brightness (quiet[0]) > 0 && brightness (quiet[0]) < brightness (loud[0]) + 255);
+}
+
+/* The hiss of an idle output must not read as music */
+private void test_idle_noise () {
+    var spectrum = new Spectrum ();
+    var block = new double[Spectrum.SAMPLES];
+    double[] levels = {};
+    for (int n = 0; n < 40; n++) {
+        for (int i = 0; i < block.length; i++) {
+            block[i] = 0.002 * Math.sin (2 * Math.PI * 1000 * (n * block.length + i) / Spectrum.RATE);
+        }
+
+        levels = spectrum.levels (block);
+    }
+
+    foreach (var level in levels) {
+        assert (level == 0);
+    }
+}
+
+private double[] music (double bass, double treble, double loud, double hit) {
+    var levels = new double[Spectrum.BANDS + Spectrum.EXTRAS];
+    for (int i = 0; i < Spectrum.BANDS; i++) {
+        levels[i] = i < Spectrum.BANDS / 2 ? bass : treble;
+    }
+
+    levels[Spectrum.BANDS] = loud;
+    levels[Spectrum.BANDS + 1] = hit;
+    return levels;
+}
+
+private uint32 brightness (uint32 color) {
+    return Colors.red (color) + Colors.green (color) + Colors.blue (color);
+}
+
+private void test_color_pulse () {
+    var settings = settings_from ("""{"effect":"reactive"}""");
+    var positions = strip (8);
+    assert (EFFECT_REACTIVE in SOFTWARE_EFFECTS && is_music_effect (EFFECT_REACTIVE));
+
+    // Quiet and loud are far apart, not a few percent
+    var soft = Effects.render (positions, settings, 0, music (0.3, 0.3, 0.1, 0.0), 1.0);
+    var strong = Effects.render (positions, settings, 0, music (0.9, 0.9, 1.0, 0.0), 1.0);
+    uint32 soft_sum = 0;
+    uint32 strong_sum = 0;
+    for (int i = 0; i < 8; i++) {
+        soft_sum += brightness (soft[i]);
+        strong_sum += brightness (strong[i]);
+    }
+
+    assert (strong_sum > soft_sum * 4);
+
+    // Low sounds and high sounds give different colors
+    var deep = Effects.render (positions, settings, 0, music (1.0, 0.1, 0.8, 0.0), 1.0);
+    var bright = Effects.render (positions, settings, 0, music (0.1, 1.0, 0.8, 0.0), 1.0);
+    assert (deep[0] != bright[0]);
+
+    // A hit lifts the lights even when the loudness is low
+    var hit = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.05, 1.0), 1.0);
+    var none = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.05, 0.0), 1.0);
+    assert (brightness (hit[0]) > brightness (none[0]));
+
+    // Sensitivity: the same music, brighter when turned up
+    settings.merge (json_parse_object ("""{"sensitivity":0}"""));
+    var low = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 0.0), 1.0);
+    settings.merge (json_parse_object ("""{"sensitivity":100}"""));
+    var high = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 0.0), 1.0);
+    assert (brightness (high[0]) > brightness (low[0]));
+
+    // With a color scheme the colors come from the scheme; in silence it shows the plain color
+    settings.merge (json_parse_object ("""{"palette":"custom:#ff0000,#0000ff"}"""));
+    var scheme = Effects.render (positions, settings, 0, music (0.9, 0.9, 1.0, 0.0), 1.0);
+    assert (Colors.green (scheme[0]) == 0 && Colors.green (scheme[7]) == 0);
+    settings.merge (json_parse_object ("""{"palette":"","color":"#112233"}"""));
+    assert (Effects.render (positions, settings, 0, {}, 1.0)[0] == Colors.rgb (0x11, 0x22, 0x33));
+
+    // A light the user painted keeps its own color, with a scheme or without one
+    settings.merge (json_parse_object ("""{"leds":{"7":"#00ff00"}}"""));
+    var kept = Effects.render (positions, settings, 0, music (0.9, 0.9, 1.0, 0.0), 1.0);
+    assert (Colors.red (kept[7]) == 0 && Colors.blue (kept[7]) == 0 && Colors.green (kept[7]) > 0);
+
+    // A listener that only sends the bands still works
+    double[] bands_only = { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 };
+    assert (Effects.render (positions, settings, 0, bands_only, 1.0).length == 8);
+}
+
 private void test_matrix_layout () {
     var device = new Device ();
     var zone = new Zone ();
@@ -162,8 +320,9 @@ private void test_spectrum () {
             levels = heard.levels (tone);
         }
 
+        assert (levels.length == Spectrum.BANDS + Spectrum.EXTRAS);
         int loudest = 0;
-        for (int band = 1; band < levels.length; band++) {
+        for (int band = 1; band < Spectrum.BANDS; band++) {
             if (levels[band] > levels[loudest]) {
                 loudest = band;
             }
@@ -238,6 +397,91 @@ private void test_device () {
 }
 
 /* Resizing an ARGB header must not turn the board into another device, or its saved settings are lost */
+private Effects.Position[] strip (uint count) {
+    var device = new Device ();
+    var zone = new Zone ();
+    zone.name = "Strip";
+    zone.leds_count = count;
+    device.zones.add (zone);
+    var names = new string[count];
+    for (uint i = 0; i < count; i++) {
+        names[i] = (i + 1).to_string ();
+    }
+
+    device.led_names = names;
+    return Effects.layout (device);
+}
+
+private void test_palettes () {
+    var red = Colors.rgb (255, 0, 0);
+    var blue = Colors.rgb (0, 0, 255);
+
+    // Only schemes we know, or two to five valid colors, are accepted
+    assert (Palettes.resolve ("sunset").length >= 2);
+    assert (Palettes.resolve ("nonsense") == null);
+    assert (Palettes.resolve ("") == null);
+    assert (Palettes.resolve ("custom:#ff0000") == null);
+    assert (Palettes.resolve ("custom:#ff0000,#0000ff").length == 2);
+    assert (Palettes.resolve ("custom:#ff0000,#00000g") == null);
+    assert (Palettes.resolve ("custom:#111111,#222222,#333333,#444444,#555555,#666666") == null);
+    foreach (unowned string id in Palettes.ids ()) {
+        var stops = Palettes.resolve (id);
+        assert (stops != null && stops.length >= 2 && stops.length <= Palettes.MAX_STOPS);
+    }
+
+    // Blending reaches both ends and the middle, and looping comes back to the start
+    uint32[] two = { red, blue };
+    assert (Palettes.sample (two, 0, false) == red);
+    assert (Palettes.sample (two, 1, false) == blue);
+    assert (Palettes.sample (two, 0.5, false) == Colors.rgb (128, 0, 128));
+    assert (Palettes.sample (two, 0, true) == red);
+    assert (Palettes.sample (two, 0.5, true) == blue);
+    assert (Palettes.sample (two, 0.25, true) == Palettes.sample (two, 1.25, true));
+    assert (Palettes.custom (two) == "custom:#ff0000,#0000ff");
+
+    // Settings: a scheme replaces the color, a color replaces the scheme, junk is ignored
+    var settings = settings_from ("""{"palette":"ocean"}""");
+    assert (settings.palette == "ocean");
+    settings.merge (json_parse_object ("""{"palette":"nonsense"}"""));
+    assert (settings.palette == "ocean");
+    settings.merge (json_parse_object ("""{"color":"#00ff00"}"""));
+    assert (settings.palette == "");
+    settings.merge (json_parse_object ("""{"palette":"fire","zones":{"1":{"palette":"ice"}}}"""));
+    assert (settings.palette_for_zone (0) == "fire" && settings.palette_for_zone (1) == "ice");
+    settings.merge (json_parse_object ("""{"zones":{"1":{"color":"#ff0000"}}}"""));
+    assert (settings.palette_for_zone (1) == "");
+    settings.merge (json_parse_object ("""{"zones":{"1":{"palette":"ice"}}}"""));
+    var again = new DeviceSettings ();
+    again.merge (settings.to_json ());
+    again.merge (json_parse_object (json_to_string (settings.to_json ())));
+    assert (json_to_string (again.to_json ()) == json_to_string (settings.to_json ()));
+
+    // Any number of lights gets the whole scheme, first light to last
+    var scheme = settings_from ("""{"palette":"custom:#ff0000,#0000ff","effect":"solid"}""");
+    foreach (var count in new uint[] { 2, 8, 16, 64 }) {
+        var frame = Effects.render (strip (count), scheme, 0, {}, 1.0);
+        assert (frame.length == count);
+        assert (frame[0] == red);
+        assert (frame[count - 1] == blue);
+    }
+
+    // A light the user painted keeps its color
+    scheme.merge (json_parse_object ("""{"leds":{"1":"#00ff00"}}"""));
+    var painted = Effects.render (strip (4), scheme, 0, {}, 1.0);
+    assert (painted[1] == Colors.rgb (0, 255, 0));
+    assert (painted[0] == red && painted[3] == blue);
+
+    // The sweep moves the scheme round the strip: it differs in time but each frame covers the scheme's colors
+    scheme.merge (json_parse_object ("""{"effect":"gradient","leds":{"1":null}}"""));
+    var first = Effects.render (strip (16), scheme, 0, {}, 1.0);
+    var later = Effects.render (strip (16), scheme, 2.0, {}, 1.0);
+    assert (first[0] != later[0]);
+    foreach (var effect in SOFTWARE_EFFECTS) {
+        scheme.effect = effect;
+        assert (Effects.render (strip (16), scheme, 1.25, { 0.5, 0.5, 0.5, 0.5 }, 1.0).length == 16);
+    }
+}
+
 private void test_key_survives_resize () {
     GenericArray<Device> before = new GenericArray<Device> ();
     GenericArray<Device> after = new GenericArray<Device> ();
@@ -277,5 +521,10 @@ public int main (string[] args) {
     Test.add_func ("/protocol", test_protocol);
     Test.add_func ("/device", test_device);
     Test.add_func ("/key", test_key_survives_resize);
+    Test.add_func ("/palettes", test_palettes);
+    Test.add_func ("/loudness", test_loudness);
+    Test.add_func ("/pulse", test_color_pulse);
+    Test.add_func ("/idle", test_idle_noise);
+    Test.add_func ("/rainbow-pulse", test_rainbow_pulse);
     return Test.run ();
 }

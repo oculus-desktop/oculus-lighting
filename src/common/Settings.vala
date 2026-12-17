@@ -13,16 +13,19 @@ namespace Lighting {
     public const string EFFECT_SPECTRUM = "spectrum";
     public const string EFFECT_BEAT = "beat";
     public const string EFFECT_LEVEL = "level";
+    public const string EFFECT_REACTIVE = "reactive";
+    public const string EFFECT_RAINBOW_PULSE = "rainbow-pulse";
     /* "hardware:Wave": a mode the device runs by itself */
     public const string HARDWARE_PREFIX = "hardware:";
 
     public const string[] SOFTWARE_EFFECTS = {
         EFFECT_BREATHING, EFFECT_COLOR_CYCLE, EFFECT_RAINBOW, EFFECT_GRADIENT, EFFECT_TWINKLE,
-        EFFECT_SPECTRUM, EFFECT_BEAT, EFFECT_LEVEL
+        EFFECT_SPECTRUM, EFFECT_BEAT, EFFECT_LEVEL, EFFECT_REACTIVE, EFFECT_RAINBOW_PULSE
     };
 
     public bool is_music_effect (string effect) {
-        return effect == EFFECT_SPECTRUM || effect == EFFECT_BEAT || effect == EFFECT_LEVEL;
+        return effect == EFFECT_SPECTRUM || effect == EFFECT_BEAT || effect == EFFECT_LEVEL || effect == EFFECT_REACTIVE
+            || effect == EFFECT_RAINBOW_PULSE;
     }
 
     public bool is_animated (string effect) {
@@ -33,6 +36,8 @@ namespace Lighting {
         /* Null: the device's */
         public string? effect;
         public string? color;
+        /* Null: the device's, unless this zone has a color of its own. "" is no scheme. */
+        public string? palette;
     }
 
     /* What the user chose for one device. A device with none is left as its maker set it. */
@@ -41,8 +46,12 @@ namespace Lighting {
         public string effect = EFFECT_SOLID;
         public uint32 color = Colors.rgb (255, 255, 255);
         public uint32 color2 = Colors.rgb (0, 0, 255);
+        /* A color scheme ("sunset", "custom:#ff0000,#0000ff") spread along each strip, or "" for the single color */
+        public string palette = "";
         public uint brightness = 100;
         public uint speed = 50;
+        /* How strongly the lights answer the music, 0 to 100 */
+        public uint sensitivity = 60;
         public HashTable<uint, ZoneSettings> zones = new HashTable<uint, ZoneSettings> (direct_hash, direct_equal);
         /* LED index to colour */
         public HashTable<uint, uint32> leds = new HashTable<uint, uint32> (direct_hash, direct_equal);
@@ -52,6 +61,16 @@ namespace Lighting {
         public string effect_for_zone (uint zone) {
             var own = zones[zone];
             return own != null && own.effect != null ? own.effect : effect;
+        }
+
+        /* The scheme a zone shows: its own, or the device's unless the zone was given a plain color */
+        public string palette_for_zone (uint zone) {
+            var own = zones[zone];
+            if (own != null && own.palette != null) {
+                return own.palette;
+            }
+
+            return own != null && own.color != null ? "" : palette;
         }
 
         public bool animated {
@@ -102,13 +121,25 @@ namespace Lighting {
             if (object.has_member ("color")) {
                 color = Colors.from_hex (object.get_string_member_with_default ("color", ""), color);
                 // Likewise a colour for the whole device
-                zones.foreach ((index, zone) => { zone.color = null; });
+                zones.foreach ((index, zone) => { zone.color = null; zone.palette = null; });
                 leds.remove_all ();
+            }
+
+            if (object.has_member ("palette")) {
+                var wanted = object.get_string_member_with_default ("palette", "?");
+                if (Palettes.is_valid (wanted)) {
+                    palette = wanted;
+                    zones.foreach ((index, zone) => { zone.palette = null; });
+                }
+            } else if (object.has_member ("color")) {
+                // Choosing one color replaces the scheme
+                palette = "";
             }
 
             color2 = Colors.from_hex (object.get_string_member_with_default ("color2", ""), color2);
             brightness = (uint) object.get_int_member_with_default ("brightness", brightness).clamp (0, 100);
             speed = (uint) object.get_int_member_with_default ("speed", speed).clamp (0, 100);
+            sensitivity = (uint) object.get_int_member_with_default ("sensitivity", sensitivity).clamp (0, 100);
 
             merge_member (object, "zones", (index, node) => {
                 if (node.is_null ()) {
@@ -130,6 +161,13 @@ namespace Lighting {
                 var zone_color = zone_object.get_string_member_with_default ("color", "");
                 if (zone_color != "") {
                     zone.color = Colors.to_hex (Colors.from_hex (zone_color, color));
+                    // A plain color for the zone replaces any scheme it had
+                    zone.palette = null;
+                }
+
+                var zone_palette = zone_object.get_string_member_with_default ("palette", "?");
+                if (Palettes.is_valid (zone_palette)) {
+                    zone.palette = zone_palette;
                 }
 
                 zones[index] = zone;
@@ -172,8 +210,10 @@ namespace Lighting {
             object.set_string_member ("effect", effect);
             object.set_string_member ("color", Colors.to_hex (color));
             object.set_string_member ("color2", Colors.to_hex (color2));
+            object.set_string_member ("palette", palette);
             object.set_int_member ("brightness", brightness);
             object.set_int_member ("speed", speed);
+            object.set_int_member ("sensitivity", sensitivity);
 
             var zone_object = new Json.Object ();
             zones.foreach ((index, zone) => {
@@ -184,6 +224,10 @@ namespace Lighting {
 
                 if (zone.color != null) {
                     entry.set_string_member ("color", zone.color);
+                }
+
+                if (zone.palette != null) {
+                    entry.set_string_member ("palette", zone.palette);
                 }
 
                 zone_object.set_object_member (index.to_string (), entry);

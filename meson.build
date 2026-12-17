@@ -37,6 +37,7 @@ common_sources = files(
     'src/common/Colors.vala',
     'src/common/Effects.vala',
     'src/common/Model.vala',
+    'src/common/Palettes.vala',
     'src/common/Settings.vala',
     'src/common/Wire.vala',
 )

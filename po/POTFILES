@@ -1,6 +1,7 @@
 src/app/Application.vala
 src/app/DeviceCanvas.vala
 src/app/DevicePane.vala
+src/app/FindEndDialog.vala
 src/app/MainWindow.vala
 src/common/Colors.vala
 src/common/Effects.vala
@@ -13,6 +14,7 @@ src/plug/Plug.vala
 src/ui/Client.vala
 src/ui/ColorRow.vala
 src/ui/EffectControls.vala
+src/ui/PaletteRow.vala
 data/app/com.oculusdesktop.Lighting.desktop.in
 data/app/com.oculusdesktop.Lighting.metainfo.xml.in
 data/com.oculusdesktop.lighting.policy

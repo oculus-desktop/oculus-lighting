@@ -24,6 +24,8 @@ public class Lighting.DevicePane : Gtk.Box {
     private EffectControls controls;
     private Gtk.Box size_box;
     private Gtk.SpinButton size_spin;
+    private Gtk.Button find_button;
+    private Gtk.Label setup_hint;
 
     public DevicePane (Client client) {
         Object (client: client);
@@ -90,9 +92,21 @@ public class Lighting.DevicePane : Gtk.Box {
             secondary_text = _("How many are on the strip or fan plugged in here"),
             mnemonic_widget = size_spin
         };
+        find_button = new Gtk.Button.with_label (_("Find the End…")) {
+            tooltip_text = _("Walk a light along the strip to count how many there are")
+        };
+        var size_row = new Gtk.Box (HORIZONTAL, 12);
+        size_row.append (size_spin);
+        size_row.append (find_button);
         size_box = new Gtk.Box (VERTICAL, 6);
         size_box.append (size_header);
-        size_box.append (size_spin);
+        size_box.append (size_row);
+
+        setup_hint = new Gtk.Label (_("Set the number of lights on this strip or fan to choose an effect for it. If you do not know it, “Find the End” will count them.")) {
+            wrap = true,
+            xalign = 0
+        };
+        setup_hint.add_css_class (Granite.CssClass.DIM);
 
         var content = new Gtk.Box (VERTICAL, 24) {
             margin_start = 12,
@@ -101,6 +115,7 @@ public class Lighting.DevicePane : Gtk.Box {
         };
         content.append (canvas_box);
         content.append (paint_box);
+        content.append (setup_hint);
         content.append (controls);
         content.append (size_box);
 
@@ -124,6 +139,12 @@ public class Lighting.DevicePane : Gtk.Box {
         canvas.selection_changed.connect (() => refresh ());
         paint_row.picked.connect ((color) => paint (Colors.to_hex (color)));
         clear.clicked.connect (() => paint (null));
+        find_button.clicked.connect (() => {
+            if (devices.length == 1 && zone >= 0 && get_root () is Gtk.Window) {
+                var dialog = new FindEndDialog ((Gtk.Window) get_root (), client, devices[0], zone);
+                dialog.present ();
+            }
+        });
         size_spin.value_changed.connect (() => {
             if (!loading && zone >= 0) {
                 var sizes = new Json.Object ();
@@ -216,6 +237,7 @@ public class Lighting.DevicePane : Gtk.Box {
             paint_box.visible = false;
             controls.visible = false;
             size_box.visible = false;
+            setup_hint.visible = false;
             return;
         }
 
@@ -234,6 +256,7 @@ public class Lighting.DevicePane : Gtk.Box {
         on_switch.active = on;
         controls.visible = true;
         controls.sensitive = on;
+        controls.schemes = client.api_version >= 2;
 
         // Keys can only be painted on one device at a time, and one whose LEDs we can set
         var paintable = single != null && single.effects;
@@ -253,16 +276,22 @@ public class Lighting.DevicePane : Gtk.Box {
         }
 
         size_box.visible = false;
+        setup_hint.visible = false;
         if (single != null && zone >= 0 && zone < single.device.zones.length) {
             var info = single.device.zones[zone];
+            bool unset = false;
             if (info.resizable) {
                 size_box.visible = painted.length == 0;
                 size_spin.set_range (info.leds_min, info.leds_max);
                 // What was asked for, not what the server reports yet: it takes a moment to catch up, and showing the
                 // old count meant every click started again from it
-                var asked = single.settings != null ? single.settings.sizes.lookup ((uint) zone) : 0;
-                size_spin.value = asked > 0 || (single.settings != null && single.settings.sizes.contains ((uint) zone))
-                    ? asked.clamp (info.leds_min, info.leds_max) : info.leds_count;
+                var chosen = single.settings != null && single.settings.sizes.contains ((uint) zone);
+                var asked = chosen ? single.settings.sizes.lookup ((uint) zone) : 0;
+                var size = chosen ? asked.clamp (info.leds_min, info.leds_max) : info.leds_count;
+                size_spin.value = size;
+                // A header cannot count what is plugged into it, so until it is told there is nothing to show effects on
+                unset = size == 0 || (!chosen && size <= 1);
+                setup_hint.visible = unset && painted.length == 0;
             }
 
             controls.zone_only = true;
@@ -272,9 +301,13 @@ public class Lighting.DevicePane : Gtk.Box {
             part.settings = new DeviceSettings ();
             part.settings.effect = whole.effect_for_zone (zone);
             part.settings.color = Effects.base_color (whole, zone, uint.MAX);
+            part.settings.palette = whole.palette_for_zone (zone);
             var parts = new GenericArray<DeviceInfo> ();
             parts.add (part);
             controls.load (parts);
+            if (unset) {
+                controls.visible = false;
+            }
         } else {
             controls.zone_only = false;
             controls.load (devices);
@@ -291,7 +324,7 @@ public class Lighting.DevicePane : Gtk.Box {
         }
 
         var part = new Json.Object ();
-        foreach (unowned string name in new string[] { "effect", "color" }) {
+        foreach (unowned string name in new string[] { "effect", "color", "palette" }) {
             if (values.has_member (name)) {
                 part.set_member (name, values.get_member (name).copy ());
             }
@@ -325,7 +358,8 @@ public class Lighting.DevicePane : Gtk.Box {
             values.set_boolean_member ("on", true);
             // These effects pick their own colors, so paint would not show
             var effect = devices[0].settings != null ? devices[0].settings.effect : EFFECT_SOLID;
-            if (effect == EFFECT_RAINBOW || effect == EFFECT_COLOR_CYCLE || effect.has_prefix (HARDWARE_PREFIX)) {
+            if (effect == EFFECT_RAINBOW || effect == EFFECT_COLOR_CYCLE || effect == EFFECT_RAINBOW_PULSE
+                || effect.has_prefix (HARDWARE_PREFIX)) {
                 values.set_string_member ("effect", EFFECT_SOLID);
             }
         }
