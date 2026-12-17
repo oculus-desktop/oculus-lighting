@@ -34,8 +34,10 @@ common_deps = [
 ]
 
 common_sources = files(
+    'src/common/AudioSources.vala',
     'src/common/Colors.vala',
     'src/common/Effects.vala',
+    'src/common/LevelQueue.vala',
     'src/common/Model.vala',
     'src/common/Palettes.vala',
     'src/common/Settings.vala',

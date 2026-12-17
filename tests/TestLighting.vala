@@ -62,6 +62,9 @@ private void test_store () {
     var path = Path.build_filename (dir, "state.json");
     var store = new Store (path);
     store.detect_smbus = false;
+    store.audio_source = "oculus-net.desktop.monitor";
+    store.audio_delay_ms = 250;
+    store.audio_gain = 70;
     store.devices["abc"] = settings_from ("""{"color":"#ff0000"}""");
     store.devices["abc"].merge (json_parse_object ("""{"leds":{"2":"#00ff00"},"sizes":{"0":30}}"""));
     store.flush ();
@@ -69,11 +72,92 @@ private void test_store () {
     var read = new Store (path);
     read.load ();
     assert (!read.detect_smbus);
+    assert (read.audio_source == "oculus-net.desktop.monitor");
+    assert (read.audio_delay_ms == 250 && read.audio_gain == 70);
     assert (read.devices["abc"].color == Colors.rgb (255, 0, 0));
     assert (read.devices["abc"].leds[2] == Colors.rgb (0, 255, 0));
     assert (read.devices["abc"].sizes[0] == 30);
     FileUtils.remove (path);
     DirUtils.remove (dir);
+}
+
+private const string DUMP = """[
+  {"id": 29, "type": "PipeWire:Interface:Node", "info": {"props": {"node.name": "Dummy-Driver"}}},
+  {"id": 66, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink",
+     "node.name": "alsa_output.speakers", "node.description": "Speakers"}}},
+  {"id": 40, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source",
+     "node.name": "alsa_input.webcam", "node.description": "Webcam"}}},
+  {"id": 41, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source",
+     "node.name": "oculus-net.desktop.monitor", "node.description": "Desktop"}}},
+  {"id": 42, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source",
+     "node.name": "-bad", "node.description": "Option in disguise"}}},
+  {"id": 171, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Stream/Output/Audio",
+     "node.name": "spotify"}}},
+  {"id": 172, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Stream/Output/Audio",
+     "node.name": "spotify", "application.name": "Spotify"}}},
+  {"id": 173, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Stream/Output/Audio",
+     "node.name": "Firefox", "application.name": "Spotify"}}},
+  {"id": 127, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source",
+     "node.name": "oculus-lighting-audio"}}},
+  {"id": 3, "type": "PipeWire:Interface:Port", "info": {}}
+]""";
+
+private void test_audio_sources () {
+    // Outputs first, then audio from other computers, then inputs; streams, bad names and ourselves are left out
+    var found = AudioSources.parse (DUMP);
+    assert (found.length == 4);
+    assert (found[0].id == "alsa_output.speakers" && found[0].kind == KIND_MONITOR && found[0].name == "Speakers");
+    // A program's streams are one source
+    assert (found[1].id == "app:Spotify" && found[1].kind == KIND_APP && found[1].nodes.length == 2);
+    assert (found[2].id == "oculus-net.desktop.monitor" && found[2].kind == KIND_REMOTE);
+    assert (found[3].id == "alsa_input.webcam" && found[3].kind == KIND_INPUT);
+    assert (AudioSources.parse ("not json").length == 0);
+    assert (AudioSources.parse ("{}").length == 0);
+
+    // What goes over the bus comes back the same, and nonsense in it is dropped
+    var again = AudioSources.from_json (AudioSources.to_json (found));
+    assert (again.length == 4 && again[2].id == found[2].id && again[2].kind == KIND_REMOTE && again[1].kind == KIND_APP);
+    assert (AudioSources.from_json ("""[{"id":"x","kind":"weird"},{"id":"-x","kind":"input"},{"kind":"input"},3]""").length == 0);
+    assert (AudioSources.find (found, "alsa_input.webcam") != null);
+    assert (AudioSources.find (found, "nothing") == null);
+
+    assert (AudioSources.is_valid_id ("alsa_output.pci-0000_02_00.1.hdmi-stereo"));
+    assert (!AudioSources.is_valid_id (""));
+    assert (!AudioSources.is_valid_id ("--target"));
+    assert (!AudioSources.is_valid_id ("a\nb"));
+}
+
+private void test_level_queue () {
+    var queue = new LevelQueue ();
+    int64 start = 1000 * TimeSpan.SECOND;
+    assert (queue.at (start).length == 0);
+
+    // No delay: what was just sent
+    queue.push ({ 0.5, 0.2 }, start);
+    assert (queue.at (start)[0] == 0.5);
+    assert (queue.at (start + 600 * TimeSpan.MILLISECOND).length == 0);
+
+    // A delay: the lights show what was heard that long ago, and nothing until then
+    queue = new LevelQueue ();
+    queue.delay_ms = 200;
+    for (int i = 0; i < 10; i++) {
+        queue.push ({ i / 10.0 }, start + i * 50 * TimeSpan.MILLISECOND);
+    }
+
+    assert (queue.at (start + 100 * TimeSpan.MILLISECOND).length == 0 || queue.at (start + 100 * TimeSpan.MILLISECOND)[0] == 0);
+    assert (Math.fabs (queue.at (start + 450 * TimeSpan.MILLISECOND)[0] - 0.5) < 0.001);
+    assert (Math.fabs (queue.latest (start + 450 * TimeSpan.MILLISECOND)[0] - 0.9) < 0.001);
+
+    // Gain: 50 leaves the levels alone, more lifts them, less lowers them, and never past 1
+    assert (LevelQueue.gain_factor (50) == 1.0);
+    assert (LevelQueue.gain_factor (100) > 3.9 && LevelQueue.gain_factor (0) < 0.26);
+    queue = new LevelQueue ();
+    queue.gain = 100;
+    queue.push ({ 0.5, 0.1 }, start);
+    assert (queue.at (start)[0] == 1.0 && queue.at (start)[1] > 0.39);
+    queue.gain = 0;
+    queue.push ({ 0.5 }, start + 1);
+    assert (queue.at (start + 1)[0] < 0.14);
 }
 
 private Device keyboard () {
@@ -515,6 +599,8 @@ public int main (string[] args) {
     Test.add_func ("/colors", test_colors);
     Test.add_func ("/settings", test_settings);
     Test.add_func ("/store", test_store);
+    Test.add_func ("/audio-sources", test_audio_sources);
+    Test.add_func ("/level-queue", test_level_queue);
     Test.add_func ("/effects", test_effects);
     Test.add_func ("/layout", test_matrix_layout);
     Test.add_func ("/spectrum", test_spectrum);

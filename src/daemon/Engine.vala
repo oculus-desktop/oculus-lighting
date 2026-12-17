@@ -8,8 +8,6 @@ public class Lighting.Engine : Object {
     private const uint FRAME_MS = 33;
     /* SMBus devices take this many ticks a frame */
     private const uint SMBUS_DIVIDER = 3;
-    /* Audio levels older than this count as silence */
-    private const int64 AUDIO_STALE = 500 * TimeSpan.MILLISECOND;
 
     public signal void changed ();
 
@@ -28,8 +26,7 @@ public class Lighting.Engine : Object {
     private bool refreshing = false;
     private bool refresh_again = false;
     private bool suspended = false;
-    private double[] levels = {};
-    private int64 levels_at = 0;
+    public LevelQueue queue { get; private set; default = new LevelQueue (); }
     private class Frame {
         public uint32[] colors;
     }
@@ -39,6 +36,8 @@ public class Lighting.Engine : Object {
     public Engine (Store store, string socket_path) {
         Object (store: store, client: new SdkClient ());
         this.socket_path = socket_path;
+        queue.delay_ms = store.audio_delay_ms;
+        queue.gain = store.audio_gain;
     }
 
     construct {
@@ -275,17 +274,21 @@ public class Lighting.Engine : Object {
     }
 
     private double[] current_levels () {
-        return get_monotonic_time () - levels_at < AUDIO_STALE ? levels : new double[0];
+        return queue.at (get_monotonic_time ());
     }
 
     public void feed_levels (double[] new_levels) {
-        var copy = new double[int.min (new_levels.length, 32)];
-        for (int i = 0; i < copy.length; i++) {
-            copy[i] = new_levels[i].is_finite () ? new_levels[i].clamp (0, 1) : 0;
-        }
+        queue.push (new_levels, get_monotonic_time ());
+    }
 
-        levels = copy;
-        levels_at = get_monotonic_time ();
+    /* How late the lights follow the audio (0 to 1000 ms) and how hard it drives them (0 to 100) */
+    public void set_audio_tuning (int delay_ms, int gain) {
+        store.audio_delay_ms = delay_ms.clamp (0, LevelQueue.MAX_DELAY_MS);
+        store.audio_gain = gain.clamp (0, 100);
+        queue.delay_ms = store.audio_delay_ms;
+        queue.gain = store.audio_gain;
+        store.save ();
+        changed ();
     }
 
     /* The timer only runs while something moves */

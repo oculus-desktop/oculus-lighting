@@ -6,6 +6,11 @@
 /* The user's choices, on disk. Lighting hardware forgets them at power-off. */
 public class Lighting.Store : Object {
     public bool detect_smbus { get; set; default = true; }
+    /* What music effects listen to: a PipeWire node name, or "" for the monitor of the default output */
+    public string audio_source { get; set; default = ""; }
+    /* How late the lights follow the audio, and how hard it drives them */
+    public int audio_delay_ms { get; set; default = 0; }
+    public int audio_gain { get; set; default = 50; }
     public HashTable<string, DeviceSettings> devices = new HashTable<string, DeviceSettings> (str_hash, str_equal);
 
     private string path;
@@ -34,6 +39,10 @@ public class Lighting.Store : Object {
         }
 
         detect_smbus = root.get_boolean_member_with_default ("detect_smbus", true);
+        var source = root.get_string_member_with_default ("audio_source", "");
+        audio_source = AudioSources.is_valid_id (source) ? source : "";
+        audio_delay_ms = (int) root.get_int_member_with_default ("audio_delay_ms", 0).clamp (0, LevelQueue.MAX_DELAY_MS);
+        audio_gain = (int) root.get_int_member_with_default ("audio_gain", 50).clamp (0, 100);
         if (root.has_member ("devices") && root.get_member ("devices").get_node_type () == Json.NodeType.OBJECT) {
             var entries = root.get_object_member ("devices");
             foreach (unowned string key in entries.get_members ()) {
@@ -78,6 +87,9 @@ public class Lighting.Store : Object {
 
         var root = new Json.Object ();
         root.set_boolean_member ("detect_smbus", detect_smbus);
+        root.set_string_member ("audio_source", audio_source);
+        root.set_int_member ("audio_delay_ms", audio_delay_ms);
+        root.set_int_member ("audio_gain", audio_gain);
         var entries = new Json.Object ();
         devices.foreach ((key, settings) => entries.set_object_member (key, settings.to_json ()));
         root.set_object_member ("devices", entries);

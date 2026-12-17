@@ -28,6 +28,16 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
     construct {
         controls = new EffectControls ();
         controls.change.connect ((values) => client.change (keys (), values));
+        controls.audio_source_picked.connect ((id) => client.choose_audio_source.begin (id));
+        controls.audio_tuned.connect ((delay, gain) => client.tune_audio.begin (delay, gain));
+        controls.levels_func = () => client.audio_levels ();
+
+        setup_note = new Gtk.Label (_("Some lights here need to know how many there are before effects show on them. Set the number in the Lighting app.")) {
+            wrap = true,
+            xalign = 0,
+            visible = false
+        };
+        setup_note.add_css_class (Granite.CssClass.DIM);
 
         setup_note = new Gtk.Label (_("Some lights here need to know how many there are before effects show on them. Set the number in the Lighting app.")) {
             wrap = true,
@@ -166,6 +176,8 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
         setup_note.visible = unset;
         controls.schemes = client.api_version >= 2;
         controls.load (devices);
+        controls.load_audio (client.api_version >= 3, client.audio_source, client.audio_sources);
+        controls.load_tuning (client.audio_delay, client.audio_gain);
         loading = false;
 
         if (key != "") {

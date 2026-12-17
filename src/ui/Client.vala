@@ -12,10 +12,18 @@ private interface Lighting.Remote : Object {
     public abstract bool detecting { get; }
     public abstract bool detect_smbus { get; }
     public abstract uint api_version { get; }
+    public abstract string audio_source { owned get; }
+    public abstract string audio_sources { owned get; }
+    public abstract int audio_delay { get; }
+    public abstract int audio_gain { get; }
 
     public abstract async string get_devices () throws Error;
     public abstract async void set_devices (string[] keys, string change) throws Error;
     public abstract async void set_detect_smbus (bool enabled) throws Error;
+    public abstract async void set_audio_source (string source) throws Error;
+    public abstract async void set_audio_tuning (int delay_ms, int gain) throws Error;
+    public abstract void request_audio_scan () throws Error;
+    public abstract double[] get_audio_levels () throws Error;
 }
 
 public class Lighting.DeviceInfo : Object {
@@ -159,6 +167,14 @@ public class Lighting.Client : Object {
     public bool detect_smbus { get; private set; default = true; }
     /* What the service understands: 2 has color schemes. An older one has none, so none are offered. */
     public uint api_version { get; private set; default = 1; }
+    /* What the music effects listen to ("" for the monitor of the default output) and what else could be. Needs
+     * version 3; the list is empty until a music effect has been on. */
+    public string audio_source { get; private set; default = ""; }
+    public GenericArray<AudioSource> audio_sources { get; private set; default = new GenericArray<AudioSource> (); }
+    /* How late the lights follow the audio (ms) and how hard it drives them (0 to 100, 50 as it is) */
+    public int audio_delay { get; private set; default = 0; }
+    public int audio_gain { get; private set; default = 50; }
+    private int64 scan_asked = 0;
     /* Set once the first answer is in, so views don't flash "nothing found" */
     public bool loaded { get; private set; }
 
@@ -221,6 +237,12 @@ public class Lighting.Client : Object {
                 detecting = remote.detecting;
                 detect_smbus = remote.detect_smbus;
                 api_version = remote.api_version;
+                if (api_version >= 3) {
+                    audio_source = remote.audio_source;
+                    audio_sources = AudioSources.from_json (remote.audio_sources);
+                    audio_delay = remote.audio_delay;
+                    audio_gain = remote.audio_gain;
+                }
             } catch (Error e) {
                 debug ("Listing devices: %s", e.message);
                 available = false;
@@ -232,6 +254,7 @@ public class Lighting.Client : Object {
 
         loading = false;
         loaded = true;
+        look_for_audio ();
         updated ();
     }
 
@@ -296,6 +319,47 @@ public class Lighting.Client : Object {
         sending--;
         if (!busy) {
             yield load ();
+        }
+    }
+
+    /* Sets how late the lights follow the audio and how hard it drives them */
+    public async void tune_audio (int delay_ms, int gain) {
+        try {
+            yield remote.set_audio_tuning (delay_ms, gain);
+        } catch (Error e) {
+            DBusError.strip_remote_error (e);
+            failed (e.message);
+        }
+    }
+
+    /* Asks for the list of what can be heard to be kept current for a while; fine to call often */
+    public void look_for_audio () {
+        var now = get_monotonic_time ();
+        if (api_version >= 3 && now - scan_asked > 20 * TimeSpan.SECOND && remote != null) {
+            scan_asked = now;
+            try {
+                remote.request_audio_scan ();
+            } catch (Error e) {
+                debug ("Asking to look for audio: %s", e.message);
+            }
+        }
+    }
+
+    /* The loudness of each band now, for a meter; empty when nothing is heard */
+    public double[] audio_levels () {
+        try {
+            return remote != null && api_version >= 3 ? remote.get_audio_levels () : new double[0];
+        } catch (Error e) {
+            return new double[0];
+        }
+    }
+
+    public async void choose_audio_source (string source) {
+        try {
+            yield remote.set_audio_source (source);
+        } catch (Error e) {
+            DBusError.strip_remote_error (e);
+            failed (e.message);
         }
     }
 

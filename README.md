@@ -7,7 +7,7 @@ behind them.
 Lighting app ┐
 Settings page┴─ system D-Bus ─> oculus-lightingd ── unix socket ──> openrgb --server ── hidraw / i2c
                                        ^
-          oculus-lighting-audio (user) ┘  band levels of whatever is playing
+          oculus-lighting-audio (user) ┘  band levels of the chosen audio (default: what is playing)
 ```
 
 The hardware is driven by OpenRGB 1.1 (`packages/specs/oculus-openrgb`), run as its own unprivileged user. A device

@@ -4,18 +4,30 @@
  */
 
 /* The user's half of the music effects. The system service cannot hear a user's audio; this reads the monitor of the
- * default output (what is playing, never a microphone), and only while a music effect is on. Only the loudness of
- * sixteen frequency bands leaves the process. */
+ * default output (what is playing, never a microphone unless the user picked one), and only while a music effect is on.
+ * Only the loudness of sixteen frequency bands leaves the process. */
 namespace Lighting {
     public class Listener : Object {
         private const string NAME = "com.oculusdesktop.Lighting1";
         private const string PATH = "/com/oculusdesktop/Lighting1";
+        /* How often to look for audio that came or went, while listening */
+        private const uint SCAN_SECONDS = 4;
 
         private DBusConnection bus;
         private Subprocess? recorder;
         private Cancellable? cancellable;
         private Spectrum spectrum = new Spectrum ();
         private bool wanted = false;
+        /* Someone is choosing what to listen to, so look for what can be heard even if nothing is recorded */
+        private bool scan_wanted = false;
+        /* What the user chose: a node name, or "" for the monitor of the default output */
+        private string chosen = "";
+        /* What the recorder is listening to now, in the same words */
+        private string heard = "";
+        private GenericArray<AudioSource> known = new GenericArray<AudioSource> ();
+        private string published = "";
+        private uint scan_source = 0;
+        private bool scanning = false;
 
         public Listener (DBusConnection bus) {
             this.bus = bus;
@@ -27,10 +39,23 @@ namespace Lighting {
 
         private async void check () {
             try {
-                var reply = yield bus.call (NAME, PATH, "org.freedesktop.DBus.Properties", "Get",
-                                            new Variant ("(ss)", NAME, "AudioWanted"), new VariantType ("(v)"),
+                var reply = yield bus.call (NAME, PATH, "org.freedesktop.DBus.Properties", "GetAll",
+                                            new Variant ("(s)", NAME), new VariantType ("(a{sv})"),
                                             DBusCallFlags.NO_AUTO_START, -1);
-                set_wanted (reply.get_child_value (0).get_variant ().get_boolean ());
+                var properties = reply.get_child_value (0);
+                var source = properties.lookup_value ("AudioSource", VariantType.STRING);
+                var wants = properties.lookup_value ("AudioWanted", VariantType.BOOLEAN);
+                var looking = properties.lookup_value ("AudioScan", VariantType.BOOLEAN);
+                scan_wanted = looking != null && looking.get_boolean ();
+                var choice = source != null ? source.get_string () : "";
+                // An older service has no choice to make
+                chosen = choice == "" || AudioSources.is_valid_id (choice) ? choice : "";
+                set_wanted (wants != null && wants.get_boolean ());
+                if (wanted) {
+                    switch_if_needed ();
+                } else if (scan_wanted) {
+                    watch_sources ();
+                }
             } catch (Error e) {
                 debug ("Asking whether to listen: %s", e.message);
                 set_wanted (false);
@@ -44,19 +69,146 @@ namespace Lighting {
 
             wanted = value;
             if (wanted) {
-                start ();
+                begin_listening.begin ();
             } else {
                 stop ();
+                watch_sources ();
             }
         }
 
-        private void start () {
+        /* Looks for what can be heard now and then, while recording or while someone is choosing */
+        private void watch_sources () {
+            if ((wanted || scan_wanted) && scan_source == 0) {
+                scan.begin ();
+                scan_source = Timeout.add_seconds (SCAN_SECONDS, () => {
+                    if (!wanted && !scan_wanted) {
+                        scan_source = 0;
+                        return Source.REMOVE;
+                    }
+
+                    scan.begin ((obj, res) => {
+                        scan.end (res);
+                        switch_if_needed ();
+                        keep_linked.begin ();
+                    });
+                    return Source.CONTINUE;
+                });
+            }
+        }
+
+        /* What to record: the choice if it is there, else the monitor of the default output */
+        private string target () {
+            return chosen != "" && AudioSources.find (known, chosen) != null ? chosen : "";
+        }
+
+        private async void begin_listening () {
+            // The choice has to be matched with what is there before recording starts
+            yield scan ();
+            if (wanted && recorder == null) {
+                start ();
+            }
+
+            watch_sources ();
+        }
+
+        /* A program's sound is not a device: its streams are linked to our recorder, and again when it makes new ones */
+        private async void keep_linked () {
+            if (recorder == null || !heard.has_prefix (APP_PREFIX)) {
+                return;
+            }
+
+            var app = AudioSources.find (known, heard);
+            if (app == null) {
+                return;
+            }
+
             try {
-                recorder = new Subprocess (SubprocessFlags.STDOUT_PIPE,
-                    "pw-record", "--raw", "--rate", "%d".printf (Spectrum.RATE), "--channels", "1", "--format", "s16",
-                    "--latency", "30ms",
-                    // The sink's monitor, not a source: it follows the default output as that changes
-                    "-P", "{ stream.capture.sink = true node.name = oculus-lighting-audio }", "-");
+                var list = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE, "pw-link", "-o");
+                string? output;
+                yield list.communicate_utf8_async (null, null, out output, null);
+                foreach (unowned string line in (output ?? "").split ("\n")) {
+                    foreach (unowned string node in app.nodes) {
+                        if (line.has_prefix (node + ":output_")) {
+                            // "File exists" when it is already linked: fine
+                            var link = new Subprocess (SubprocessFlags.STDERR_SILENCE, "pw-link", line,
+                                                       "oculus-lighting-audio:input_MONO");
+                            yield link.wait_async ();
+                        }
+                    }
+                }
+            } catch (Error e) {
+                debug ("Linking an app: %s", e.message);
+            }
+        }
+
+        /* The choice came, went or changed while listening */
+        private void switch_if_needed () {
+            if (wanted && recorder != null && heard != target ()) {
+                stop ();
+                start ();
+            }
+        }
+
+        /* Looks for what can be listened to, and tells the service when that is different */
+        private async void scan () {
+            if (scanning) {
+                return;
+            }
+
+            scanning = true;
+            try {
+                var dump = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE, "pw-dump");
+                string? output;
+                yield dump.communicate_utf8_async (null, null, out output, null);
+                if (output != null) {
+                    known = AudioSources.parse (output);
+                    var text = AudioSources.to_json (known);
+                    if (text != published) {
+                        published = text;
+                        try {
+                            yield bus.call (NAME, PATH, NAME, "FeedAudioSources", new Variant ("(s)", text), null,
+                                            DBusCallFlags.NO_AUTO_START, -1);
+                        } catch (Error e) {
+                            // An older service, or another user is at the computer
+                            published = "";
+                            debug ("Telling the service what can be heard: %s", e.message);
+                        }
+                    }
+                }
+            } catch (Error e) {
+                debug ("Looking for audio: %s", e.message);
+            }
+
+            scanning = false;
+        }
+
+        private void start () {
+            heard = target ();
+            var properties = "node.name = oculus-lighting-audio";
+            var arguments = new string[] {
+                "pw-record", "--raw", "--rate", "%d".printf (Spectrum.RATE), "--channels", "1", "--format", "s16",
+                "--latency", "30ms"
+            };
+            var kind = heard != "" ? AudioSources.find (known, heard).kind : KIND_MONITOR;
+            if (kind == KIND_APP) {
+                // Connected to nothing by itself; keep_linked() joins it to the program's streams
+                properties += " node.autoconnect = false";
+            } else if (heard != "") {
+                arguments += "--target";
+                arguments += heard;
+            }
+
+            // The monitor of an output, not a source: with no target it follows the default output as that changes
+            if (kind == KIND_MONITOR) {
+                properties = "stream.capture.sink = true " + properties;
+            }
+
+            arguments += "-P";
+            arguments += "{ %s }".printf (properties);
+            arguments += "-";
+
+            try {
+                recorder = new Subprocess.newv (arguments, SubprocessFlags.STDOUT_PIPE);
             } catch (Error e) {
                 warning ("Starting pw-record: %s", e.message);
                 return;
@@ -64,6 +216,13 @@ namespace Lighting {
 
             cancellable = new Cancellable ();
             read.begin (recorder.get_stdout_pipe (), cancellable);
+            if (kind == KIND_APP) {
+                // The recorder's ports take a moment to appear
+                Timeout.add (500, () => {
+                    keep_linked.begin ();
+                    return Source.REMOVE;
+                });
+            }
         }
 
         private void stop () {

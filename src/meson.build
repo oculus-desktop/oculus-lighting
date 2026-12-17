@@ -22,7 +22,7 @@ if get_option('services')
     executable('oculus-lightingd', daemon_lib_sources, files('daemon/Main.vala', 'daemon/Service.vala'),
                dependencies: daemon_deps, install: true, install_dir: libexecdir)
 
-    executable('oculus-lighting-audio', [files('audio/Main.vala'), spectrum_sources],
+    executable('oculus-lighting-audio', [files('audio/Main.vala', 'common/AudioSources.vala'), spectrum_sources],
                dependencies: common_deps, install: true, install_dir: libexecdir)
 endif
 
