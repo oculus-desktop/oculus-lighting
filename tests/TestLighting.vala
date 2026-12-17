@@ -237,6 +237,35 @@ private void test_device () {
     }
 }
 
+/* Resizing an ARGB header must not turn the board into another device, or its saved settings are lost */
+private void test_key_survives_resize () {
+    GenericArray<Device> before = new GenericArray<Device> ();
+    GenericArray<Device> after = new GenericArray<Device> ();
+    uint[] sizes = { 1, 16 };
+    for (int pass = 0; pass < 2; pass++) {
+        var device = new Device ();
+        device.name = "Board";
+        var header = new Zone ();
+        header.name = "ARGB_V2_1";
+        header.leds_min = 0;
+        header.leds_max = 256;
+        header.leds_count = sizes[pass];
+        var fixed_zone = new Zone ();
+        fixed_zone.name = "Chipset";
+        fixed_zone.leds_min = 1;
+        fixed_zone.leds_max = 1;
+        fixed_zone.leds_count = 1;
+        device.zones.add (header);
+        device.zones.add (fixed_zone);
+        device.led_names = new string[sizes[pass] + 1];
+        (pass == 0 ? before : after).add (device);
+    }
+
+    Engine.assign_keys (before);
+    Engine.assign_keys (after);
+    assert (before[0].key == after[0].key);
+}
+
 public int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/colors", test_colors);
@@ -247,5 +276,6 @@ public int main (string[] args) {
     Test.add_func ("/spectrum", test_spectrum);
     Test.add_func ("/protocol", test_protocol);
     Test.add_func ("/device", test_device);
+    Test.add_func ("/key", test_key_survives_resize);
     return Test.run ();
 }

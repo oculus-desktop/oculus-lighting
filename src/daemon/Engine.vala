@@ -127,8 +127,16 @@ public class Lighting.Engine : Object {
     public static void assign_keys (GenericArray<Device> devices) {
         var seen = new HashTable<string, uint> (str_hash, str_equal);
         foreach (unowned var device in devices) {
+            // Resizable zones (an ARGB header) are left out: resizing one must not turn the device into another
+            uint fixed_leds = 0;
+            foreach (unowned var zone in device.zones) {
+                if (!zone.resizable) {
+                    fixed_leds += zone.leds_count;
+                }
+            }
+
             var text = "%d\n%s\n%s\n%s\n%u".printf (device.kind, device.vendor, device.name, device.serial,
-                                                    device.led_count);
+                                                    fixed_leds);
             var key = Checksum.compute_for_string (ChecksumType.SHA256, text).substring (0, 16);
             var count = seen[key];
             seen[key] = count + 1;
