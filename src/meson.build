@@ -19,10 +19,10 @@ if get_option('services')
         valac.find_library('posix'),
     ]
 
-    executable('oculus-lightingd', daemon_lib_sources, files('daemon/Main.vala', 'daemon/Service.vala'),
+    lightingd = executable('oculus-lightingd', daemon_lib_sources, files('daemon/Main.vala', 'daemon/Service.vala'),
                dependencies: daemon_deps, install: true, install_dir: libexecdir)
 
-    executable('oculus-lighting-audio', [files('audio/Main.vala', 'common/AudioSources.vala'), spectrum_sources],
+    executable('oculus-lighting-audio', [files('audio/Listener.vala', 'audio/Main.vala', 'common/AudioSources.vala'), spectrum_sources],
                dependencies: common_deps, install: true, install_dir: libexecdir)
 endif
 
@@ -62,7 +62,7 @@ if get_option('plug')
 endif
 
 if get_option('app')
-    executable(
+    lighting_app = executable(
         meson.project_name(),
         ui_sources + files('app/Application.vala', 'app/DeviceCanvas.vala', 'app/DevicePane.vala', 'app/FindEndDialog.vala', 'app/MainWindow.vala'),
         config_vala,

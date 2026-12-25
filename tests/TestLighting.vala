@@ -5,6 +5,9 @@
 
 using Lighting;
 
+[CCode (cname = "g_assert_cmpint", cheader_filename = "glib.h")]
+extern void assert_cmpint64 (int64 n1, CompareOperator cmp, int64 n2);
+
 private DeviceSettings settings_from (string json) {
     var settings = new DeviceSettings ();
     settings.merge (json_parse_object (json));
@@ -12,43 +15,43 @@ private DeviceSettings settings_from (string json) {
 }
 
 private void test_colors () {
-    assert (Colors.from_hex ("#102030") == 0x00302010);
-    assert (Colors.to_hex (0x00302010) == "#102030");
-    assert (Colors.from_hex ("red", 7) == 7);
-    assert (Colors.from_hex ("#12345g", 7) == 7);
-    assert (Colors.scale (Colors.rgb (200, 100, 0), 0.5) == Colors.rgb (100, 50, 0));
-    assert (Colors.hue (0) == Colors.rgb (255, 0, 0));
-    assert (Colors.hue (1.0 / 3) == Colors.rgb (0, 255, 0));
+    assert_cmpint64 ((int64) Colors.from_hex ("#102030"), CompareOperator.EQ, (int64) 0x00302010);
+    assert_cmpstr (Colors.to_hex (0x00302010), CompareOperator.EQ, "#102030");
+    assert_cmpint64 ((int64) Colors.from_hex ("red", 7), CompareOperator.EQ, 7);
+    assert_cmpint64 ((int64) Colors.from_hex ("#12345g", 7), CompareOperator.EQ, 7);
+    assert_true (Colors.scale (Colors.rgb (200, 100, 0), 0.5) == Colors.rgb (100, 50, 0));
+    assert_true (Colors.hue (0) == Colors.rgb (255, 0, 0));
+    assert_true (Colors.hue (1.0 / 3) == Colors.rgb (0, 255, 0));
 }
 
 private void test_settings () {
     var settings = settings_from ("""{"color":"#ff0000","brightness":400,"effect":"nonsense","speed":-3}""");
-    assert (settings.color == Colors.rgb (255, 0, 0));
-    assert (settings.brightness == 100);
-    assert (settings.speed == 0);
-    assert (settings.effect == EFFECT_SOLID);
+    assert_true (settings.color == Colors.rgb (255, 0, 0));
+    assert_cmpint64 ((int64) settings.brightness, CompareOperator.EQ, 100);
+    assert_cmpint64 ((int64) settings.speed, CompareOperator.EQ, 0);
+    assert_true (settings.effect == EFFECT_SOLID);
 
     settings.merge (json_parse_object ("""{"zones":{"1":{"color":"#00ff00","effect":"breathing"}},
                                           "leds":{"3":"#0000ff","x":"#0000ff"}}"""));
-    assert (settings.animated);
-    assert (!settings.wants_audio);
-    assert (settings.effect_for_zone (1) == EFFECT_BREATHING);
-    assert (settings.effect_for_zone (0) == EFFECT_SOLID);
-    assert (settings.leds.size () == 1);
-    assert (Effects.base_color (settings, 1, 0) == Colors.rgb (0, 255, 0));
-    assert (Effects.base_color (settings, 1, 3) == Colors.rgb (0, 0, 255));
+    assert_true (settings.animated);
+    assert_false (settings.wants_audio);
+    assert_true (settings.effect_for_zone (1) == EFFECT_BREATHING);
+    assert_true (settings.effect_for_zone (0) == EFFECT_SOLID);
+    assert_cmpint64 ((int64) settings.leds.size (), CompareOperator.EQ, 1);
+    assert_true (Effects.base_color (settings, 1, 0) == Colors.rgb (0, 255, 0));
+    assert_true (Effects.base_color (settings, 1, 3) == Colors.rgb (0, 0, 255));
 
     // Saved and read back
     var again = new DeviceSettings ();
     again.merge (settings.to_json ());
     again.merge (json_parse_object ("""{"zones":{"1":{"color":"#00ff00","effect":"breathing"}},
                                        "leds":{"3":"#0000ff"}}"""));
-    assert (json_to_string (again.to_json ()) == json_to_string (settings.to_json ()));
+    assert_true (json_to_string (again.to_json ()) == json_to_string (settings.to_json ()));
 
     // One colour for the whole device replaces the parts
     settings.merge (json_parse_object ("""{"color":"#111111","effect":"solid"}"""));
-    assert (settings.leds.size () == 0);
-    assert (!settings.animated);
+    assert_cmpint64 ((int64) settings.leds.size (), CompareOperator.EQ, 0);
+    assert_false (settings.animated);
 }
 
 private void test_store () {
@@ -71,12 +74,13 @@ private void test_store () {
 
     var read = new Store (path);
     read.load ();
-    assert (!read.detect_smbus);
-    assert (read.audio_source == "oculus-net.desktop.monitor");
-    assert (read.audio_delay_ms == 250 && read.audio_gain == 70);
-    assert (read.devices["abc"].color == Colors.rgb (255, 0, 0));
-    assert (read.devices["abc"].leds[2] == Colors.rgb (0, 255, 0));
-    assert (read.devices["abc"].sizes[0] == 30);
+    assert_false (read.detect_smbus);
+    assert_cmpstr (read.audio_source, CompareOperator.EQ, "oculus-net.desktop.monitor");
+    assert_cmpint (read.audio_delay_ms, CompareOperator.EQ, 250);
+    assert_cmpint (read.audio_gain, CompareOperator.EQ, 70);
+    assert_true (read.devices["abc"].color == Colors.rgb (255, 0, 0));
+    assert_true (read.devices["abc"].leds[2] == Colors.rgb (0, 255, 0));
+    assert_cmpint64 ((int64) read.devices["abc"].sizes[0], CompareOperator.EQ, 30);
     FileUtils.remove (path);
     DirUtils.remove (dir);
 }
@@ -105,37 +109,46 @@ private const string DUMP = """[
 private void test_audio_sources () {
     // Outputs first, then audio from other computers, then inputs; streams, bad names and ourselves are left out
     var found = AudioSources.parse (DUMP);
-    assert (found.length == 4);
-    assert (found[0].id == "alsa_output.speakers" && found[0].kind == KIND_MONITOR && found[0].name == "Speakers");
+    assert_cmpint (found.length, CompareOperator.EQ, 4);
+    assert_cmpstr (found[0].id, CompareOperator.EQ, "alsa_output.speakers");
+    assert_true (found[0].kind == KIND_MONITOR);
+    assert_cmpstr (found[0].name, CompareOperator.EQ, "Speakers");
     // A program's streams are one source
-    assert (found[1].id == "app:Spotify" && found[1].kind == KIND_APP && found[1].nodes.length == 2);
-    assert (found[2].id == "oculus-net.desktop.monitor" && found[2].kind == KIND_REMOTE);
-    assert (found[3].id == "alsa_input.webcam" && found[3].kind == KIND_INPUT);
-    assert (AudioSources.parse ("not json").length == 0);
-    assert (AudioSources.parse ("{}").length == 0);
+    assert_cmpstr (found[1].id, CompareOperator.EQ, "app:Spotify");
+    assert_true (found[1].kind == KIND_APP);
+    assert_cmpint (found[1].nodes.length, CompareOperator.EQ, 2);
+    assert_cmpstr (found[2].id, CompareOperator.EQ, "oculus-net.desktop.monitor");
+    assert_true (found[2].kind == KIND_REMOTE);
+    assert_cmpstr (found[3].id, CompareOperator.EQ, "alsa_input.webcam");
+    assert_true (found[3].kind == KIND_INPUT);
+    assert_cmpint (AudioSources.parse ("not json").length, CompareOperator.EQ, 0);
+    assert_cmpint (AudioSources.parse ("{}").length, CompareOperator.EQ, 0);
 
     // What goes over the bus comes back the same, and nonsense in it is dropped
     var again = AudioSources.from_json (AudioSources.to_json (found));
-    assert (again.length == 4 && again[2].id == found[2].id && again[2].kind == KIND_REMOTE && again[1].kind == KIND_APP);
-    assert (AudioSources.from_json ("""[{"id":"x","kind":"weird"},{"id":"-x","kind":"input"},{"kind":"input"},3]""").length == 0);
-    assert (AudioSources.find (found, "alsa_input.webcam") != null);
-    assert (AudioSources.find (found, "nothing") == null);
+    assert_cmpint (again.length, CompareOperator.EQ, 4);
+    assert_true (again[2].id == found[2].id);
+    assert_true (again[2].kind == KIND_REMOTE);
+    assert_true (again[1].kind == KIND_APP);
+    assert_cmpint (AudioSources.from_json ("""[{"id":"x","kind":"weird"},{"id":"-x","kind":"input"},{"kind":"input"},3]""").length, CompareOperator.EQ, 0);
+    assert_nonnull (AudioSources.find (found, "alsa_input.webcam"));
+    assert_null (AudioSources.find (found, "nothing"));
 
-    assert (AudioSources.is_valid_id ("alsa_output.pci-0000_02_00.1.hdmi-stereo"));
-    assert (!AudioSources.is_valid_id (""));
-    assert (!AudioSources.is_valid_id ("--target"));
-    assert (!AudioSources.is_valid_id ("a\nb"));
+    assert_true (AudioSources.is_valid_id ("alsa_output.pci-0000_02_00.1.hdmi-stereo"));
+    assert_false (AudioSources.is_valid_id (""));
+    assert_false (AudioSources.is_valid_id ("--target"));
+    assert_false (AudioSources.is_valid_id ("a\nb"));
 }
 
 private void test_level_queue () {
     var queue = new LevelQueue ();
     int64 start = 1000 * TimeSpan.SECOND;
-    assert (queue.at (start).length == 0);
+    assert_cmpint (queue.at (start).length, CompareOperator.EQ, 0);
 
     // No delay: what was just sent
     queue.push ({ 0.5, 0.2 }, start);
-    assert (queue.at (start)[0] == 0.5);
-    assert (queue.at (start + 600 * TimeSpan.MILLISECOND).length == 0);
+    assert_cmpfloat (queue.at (start)[0], CompareOperator.EQ, 0.5);
+    assert_cmpint (queue.at (start + 600 * TimeSpan.MILLISECOND).length, CompareOperator.EQ, 0);
 
     // A delay: the lights show what was heard that long ago, and nothing until then
     queue = new LevelQueue ();
@@ -144,20 +157,22 @@ private void test_level_queue () {
         queue.push ({ i / 10.0 }, start + i * 50 * TimeSpan.MILLISECOND);
     }
 
-    assert (queue.at (start + 100 * TimeSpan.MILLISECOND).length == 0 || queue.at (start + 100 * TimeSpan.MILLISECOND)[0] == 0);
-    assert (Math.fabs (queue.at (start + 450 * TimeSpan.MILLISECOND)[0] - 0.5) < 0.001);
-    assert (Math.fabs (queue.latest (start + 450 * TimeSpan.MILLISECOND)[0] - 0.9) < 0.001);
+    assert_true (queue.at (start + 100 * TimeSpan.MILLISECOND).length == 0 || queue.at (start + 100 * TimeSpan.MILLISECOND)[0] == 0);
+    assert_cmpfloat (Math.fabs (queue.at (start + 450 * TimeSpan.MILLISECOND)[0] - 0.5), CompareOperator.LT, 0.001);
+    assert_cmpfloat (Math.fabs (queue.latest (start + 450 * TimeSpan.MILLISECOND)[0] - 0.9), CompareOperator.LT, 0.001);
 
     // Gain: 50 leaves the levels alone, more lifts them, less lowers them, and never past 1
-    assert (LevelQueue.gain_factor (50) == 1.0);
-    assert (LevelQueue.gain_factor (100) > 3.9 && LevelQueue.gain_factor (0) < 0.26);
+    assert_cmpfloat (LevelQueue.gain_factor (50), CompareOperator.EQ, 1.0);
+    assert_cmpfloat (LevelQueue.gain_factor (100), CompareOperator.GT, 3.9);
+    assert_cmpfloat (LevelQueue.gain_factor (0), CompareOperator.LT, 0.26);
     queue = new LevelQueue ();
     queue.gain = 100;
     queue.push ({ 0.5, 0.1 }, start);
-    assert (queue.at (start)[0] == 1.0 && queue.at (start)[1] > 0.39);
+    assert_cmpfloat (queue.at (start)[0], CompareOperator.EQ, 1.0);
+    assert_cmpfloat (queue.at (start)[1], CompareOperator.GT, 0.39);
     queue.gain = 0;
     queue.push ({ 0.5 }, start + 1);
-    assert (queue.at (start + 1)[0] < 0.14);
+    assert_cmpfloat (queue.at (start + 1)[0], CompareOperator.LT, 0.14);
 }
 
 private Device keyboard () {
@@ -173,41 +188,45 @@ private Device keyboard () {
 private void test_effects () {
     var device = keyboard ();
     var positions = Effects.layout (device);
-    assert (positions.length == 4);
-    assert (positions[0].x == 0 && positions[3].x == 1);
+    assert_cmpint (positions.length, CompareOperator.EQ, 4);
+    assert_cmpfloat (positions[0].x, CompareOperator.EQ, 0);
+    assert_cmpfloat (positions[3].x, CompareOperator.EQ, 1);
 
     var settings = settings_from ("""{"color":"#ff0000","color2":"#0000ff"}""");
     var solid = Effects.render (positions, settings, 5.0, {}, 1.0);
     foreach (var color in solid) {
-        assert (color == Colors.rgb (255, 0, 0));
+        assert_true (color == Colors.rgb (255, 0, 0));
     }
 
-    assert (Effects.render (positions, settings, 0, {}, 0.5)[0] == Colors.rgb (128, 0, 0));
+    assert_true (Effects.render (positions, settings, 0, {}, 0.5)[0] == Colors.rgb (128, 0, 0));
     settings.on = false;
-    assert (Effects.render (positions, settings, 0, {}, 1.0)[0] == 0);
+    assert_cmpint64 ((int64) (Effects.render (positions, settings, 0, {}, 1.0)[0]), CompareOperator.EQ, 0);
     settings.on = true;
 
     // Music effects show the base colour in silence, and only the loud bands otherwise
     settings.effect = EFFECT_SPECTRUM;
-    assert (Effects.render (positions, settings, 0, {}, 1.0)[2] == Colors.rgb (255, 0, 0));
+    assert_true (Effects.render (positions, settings, 0, {}, 1.0)[2] == Colors.rgb (255, 0, 0));
     double[] levels = { 1.0, 0.0, 0.0, 0.0 };
     var heard = Effects.render (positions, settings, 0, levels, 1.0);
-    assert (heard[0] == Colors.rgb (255, 0, 0));
-    assert (Colors.blue (heard[3]) < 20 && Colors.red (heard[3]) == 0);
+    assert_true (heard[0] == Colors.rgb (255, 0, 0));
+    assert_cmpint64 ((int64) Colors.blue (heard[3]), CompareOperator.LT, 20);
+    assert_cmpint64 ((int64) Colors.red (heard[3]), CompareOperator.EQ, 0);
 
     // The level meter climbs with loudness: nothing past the first LED when quiet, all of them when loud
     settings.effect = EFFECT_LEVEL;
     double[] quiet = { 0.3, 0.3, 0.3, 0.3 };
     double[] loud = { 1.0, 1.0, 1.0, 1.0 };
     var low = Effects.render (positions, settings, 0, quiet, 1.0);
-    assert (low[0] != 0 && low[2] == 0 && low[3] == 0);
+    assert_cmpint64 ((int64) low[0], CompareOperator.NE, 0);
+    assert_cmpint64 ((int64) low[2], CompareOperator.EQ, 0);
+    assert_cmpint64 ((int64) low[3], CompareOperator.EQ, 0);
     foreach (var color in Effects.render (positions, settings, 0, loud, 1.0)) {
-        assert (color != 0);
+        assert_cmpint64 ((int64) color, CompareOperator.NE, 0);
     }
 
     foreach (var effect in SOFTWARE_EFFECTS) {
         settings.effect = effect;
-        assert (Effects.render (positions, settings, 1.25, levels, 1.0).length == 4);
+        assert_cmpint (Effects.render (positions, settings, 1.25, levels, 1.0).length, CompareOperator.EQ, 4);
     }
 }
 
@@ -241,48 +260,52 @@ private void test_loudness () {
     }
 
     // Steady music sits in the middle, getting louder reads as louder, and nothing is hitting once it has settled
-    assert (quiet_loudness > 0.3 && quiet_loudness < 0.7);
-    assert (jump_loudness > quiet_loudness + 0.3);
-    assert (steady_hit < 0.2);
+    assert_cmpfloat (quiet_loudness, CompareOperator.GT, 0.3);
+    assert_cmpfloat (quiet_loudness, CompareOperator.LT, 0.7);
+    assert_true (jump_loudness > quiet_loudness + 0.3);
+    assert_cmpfloat (steady_hit, CompareOperator.LT, 0.2);
 
     // Silence gives nothing at all
     var quiet = new Spectrum ();
     foreach (var level in quiet.levels (new double[Spectrum.SAMPLES])) {
-        assert (level == 0);
+        assert_cmpfloat (level, CompareOperator.EQ, 0);
     }
 }
 
 private void test_rainbow_pulse () {
     var settings = settings_from ("""{"effect":"rainbow-pulse"}""");
     var positions = strip (8);
-    assert (EFFECT_RAINBOW_PULSE in SOFTWARE_EFFECTS && is_music_effect (EFFECT_RAINBOW_PULSE));
+    assert_true (EFFECT_RAINBOW_PULSE in SOFTWARE_EFFECTS);
+    assert_true (is_music_effect (EFFECT_RAINBOW_PULSE));
 
     // The rainbow runs round the strip, whatever the music does
     var loud = Effects.render (positions, settings, 0, music (0.9, 0.9, 1.0, 0.0), 1.0);
-    assert (loud[0] != loud[4] && loud[2] != loud[6]);
+    assert_true (loud[0] != loud[4]);
+    assert_true (loud[2] != loud[6]);
 
     // Quiet and loud are far apart, but the rainbow never goes fully dark
     var soft = Effects.render (positions, settings, 0, music (0.3, 0.3, 0.1, 0.0), 1.0);
     uint32 soft_sum = 0;
     uint32 loud_sum = 0;
     for (int i = 0; i < 8; i++) {
-        assert (brightness (soft[i]) > 0);
+        assert_cmpint64 ((int64) brightness (soft[i]), CompareOperator.GT, 0);
         soft_sum += brightness (soft[i]);
         loud_sum += brightness (loud[i]);
     }
 
-    assert (loud_sum > soft_sum * 2);
+    assert_true (loud_sum > soft_sum * 2);
 
     // A hit moves the rainbow on
     var still = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 0.0), 1.0);
     var struck = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 1.0), 1.0);
-    assert (still[0] != struck[0]);
+    assert_true (still[0] != struck[0]);
 
     // It sweeps with time, and in silence still shows a (dimmer) rainbow
     var later = Effects.render (positions, settings, 1.0, music (0.9, 0.9, 1.0, 0.0), 1.0);
-    assert (loud[0] != later[0]);
+    assert_true (loud[0] != later[0]);
     var quiet = Effects.render (positions, settings, 0, {}, 1.0);
-    assert (brightness (quiet[0]) > 0 && brightness (quiet[0]) < brightness (loud[0]) + 255);
+    assert_cmpint64 ((int64) brightness (quiet[0]), CompareOperator.GT, 0);
+    assert_true (brightness (quiet[0]) < brightness (loud[0]) + 255);
 }
 
 /* The hiss of an idle output must not read as music */
@@ -299,7 +322,7 @@ private void test_idle_noise () {
     }
 
     foreach (var level in levels) {
-        assert (level == 0);
+        assert_cmpfloat (level, CompareOperator.EQ, 0);
     }
 }
 
@@ -321,7 +344,8 @@ private uint32 brightness (uint32 color) {
 private void test_color_pulse () {
     var settings = settings_from ("""{"effect":"reactive"}""");
     var positions = strip (8);
-    assert (EFFECT_REACTIVE in SOFTWARE_EFFECTS && is_music_effect (EFFECT_REACTIVE));
+    assert_true (EFFECT_REACTIVE in SOFTWARE_EFFECTS);
+    assert_true (is_music_effect (EFFECT_REACTIVE));
 
     // Quiet and loud are far apart, not a few percent
     var soft = Effects.render (positions, settings, 0, music (0.3, 0.3, 0.1, 0.0), 1.0);
@@ -333,40 +357,43 @@ private void test_color_pulse () {
         strong_sum += brightness (strong[i]);
     }
 
-    assert (strong_sum > soft_sum * 4);
+    assert_true (strong_sum > soft_sum * 4);
 
     // Low sounds and high sounds give different colors
     var deep = Effects.render (positions, settings, 0, music (1.0, 0.1, 0.8, 0.0), 1.0);
     var bright = Effects.render (positions, settings, 0, music (0.1, 1.0, 0.8, 0.0), 1.0);
-    assert (deep[0] != bright[0]);
+    assert_true (deep[0] != bright[0]);
 
     // A hit lifts the lights even when the loudness is low
     var hit = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.05, 1.0), 1.0);
     var none = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.05, 0.0), 1.0);
-    assert (brightness (hit[0]) > brightness (none[0]));
+    assert_true (brightness (hit[0]) > brightness (none[0]));
 
     // Sensitivity: the same music, brighter when turned up
     settings.merge (json_parse_object ("""{"sensitivity":0}"""));
     var low = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 0.0), 1.0);
     settings.merge (json_parse_object ("""{"sensitivity":100}"""));
     var high = Effects.render (positions, settings, 0, music (0.5, 0.5, 0.5, 0.0), 1.0);
-    assert (brightness (high[0]) > brightness (low[0]));
+    assert_true (brightness (high[0]) > brightness (low[0]));
 
     // With a color scheme the colors come from the scheme; in silence it shows the plain color
     settings.merge (json_parse_object ("""{"palette":"custom:#ff0000,#0000ff"}"""));
     var scheme = Effects.render (positions, settings, 0, music (0.9, 0.9, 1.0, 0.0), 1.0);
-    assert (Colors.green (scheme[0]) == 0 && Colors.green (scheme[7]) == 0);
+    assert_cmpint64 ((int64) Colors.green (scheme[0]), CompareOperator.EQ, 0);
+    assert_cmpint64 ((int64) Colors.green (scheme[7]), CompareOperator.EQ, 0);
     settings.merge (json_parse_object ("""{"palette":"","color":"#112233"}"""));
-    assert (Effects.render (positions, settings, 0, {}, 1.0)[0] == Colors.rgb (0x11, 0x22, 0x33));
+    assert_true (Effects.render (positions, settings, 0, {}, 1.0)[0] == Colors.rgb (0x11, 0x22, 0x33));
 
     // A light the user painted keeps its own color, with a scheme or without one
     settings.merge (json_parse_object ("""{"leds":{"7":"#00ff00"}}"""));
     var kept = Effects.render (positions, settings, 0, music (0.9, 0.9, 1.0, 0.0), 1.0);
-    assert (Colors.red (kept[7]) == 0 && Colors.blue (kept[7]) == 0 && Colors.green (kept[7]) > 0);
+    assert_cmpint64 ((int64) Colors.red (kept[7]), CompareOperator.EQ, 0);
+    assert_cmpint64 ((int64) Colors.blue (kept[7]), CompareOperator.EQ, 0);
+    assert_cmpint64 ((int64) Colors.green (kept[7]), CompareOperator.GT, 0);
 
     // A listener that only sends the bands still works
     double[] bands_only = { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 };
-    assert (Effects.render (positions, settings, 0, bands_only, 1.0).length == 8);
+    assert_cmpint (Effects.render (positions, settings, 0, bands_only, 1.0).length, CompareOperator.EQ, 8);
 }
 
 private void test_matrix_layout () {
@@ -379,14 +406,16 @@ private void test_matrix_layout () {
     device.zones.add (zone);
     device.led_names = { "a", "b", "c" };
     var positions = Effects.layout (device);
-    assert (positions[0].x == 1.0 && positions[1].x == 0.5 && positions[2].x == 0.0);
+    assert_cmpfloat (positions[0].x, CompareOperator.EQ, 1.0);
+    assert_cmpfloat (positions[1].x, CompareOperator.EQ, 0.5);
+    assert_cmpfloat (positions[2].x, CompareOperator.EQ, 0.0);
 }
 
 private void test_spectrum () {
     var spectrum = new Spectrum ();
     var silence = new double[Spectrum.SAMPLES];
     foreach (var level in spectrum.levels (silence)) {
-        assert (level == 0);
+        assert_cmpfloat (level, CompareOperator.EQ, 0);
     }
 
     // Anywhere in the range, not only at some favoured pitches, and the higher the note the higher the band
@@ -404,7 +433,7 @@ private void test_spectrum () {
             levels = heard.levels (tone);
         }
 
-        assert (levels.length == Spectrum.BANDS + Spectrum.EXTRAS);
+        assert_cmpint (levels.length, CompareOperator.EQ, Spectrum.BANDS + Spectrum.EXTRAS);
         int loudest = 0;
         for (int band = 1; band < Spectrum.BANDS; band++) {
             if (levels[band] > levels[loudest]) {
@@ -412,20 +441,20 @@ private void test_spectrum () {
             }
         }
 
-        assert (levels[loudest] == 1.0);
-        assert (loudest > previous);
+        assert_cmpfloat (levels[loudest], CompareOperator.EQ, 1.0);
+        assert_true (loudest > previous);
         previous = loudest;
     }
 }
 
 private void test_protocol () {
     var frame = Protocol.update_leds ({ 0x00030201 });
-    assert (frame.length == 10);
+    assert_cmpint (frame.length, CompareOperator.EQ, 10);
     var reader = new Protocol.Reader (frame);
     try {
-        assert (reader.u32 () == 10);
-        assert (reader.u16 () == 1);
-        assert (reader.u32 () == 0x00030201);
+        assert_cmpint64 ((int64) reader.u32 (), CompareOperator.EQ, 10);
+        assert_cmpint (reader.u16 (), CompareOperator.EQ, 1);
+        assert_cmpint64 ((int64) reader.u32 (), CompareOperator.EQ, (int64) 0x00030201);
     } catch (Protocol.Error e) {
         assert_not_reached ();
     }
@@ -436,10 +465,12 @@ private void test_protocol () {
     var packet = Protocol.update_mode (2, mode);
     var parsed = new Protocol.Reader (packet);
     try {
-        assert (parsed.u32 () == packet.length);
-        assert (parsed.u32 () == 2);
+        assert_true (parsed.u32 () == packet.length);
+        assert_cmpint64 ((int64) parsed.u32 (), CompareOperator.EQ, 2);
         var back = parsed.mode ();
-        assert (back.name == "Direct" && back.colors.length == 1 && back.colors[0] == 5);
+        assert_cmpstr (back.name, CompareOperator.EQ, "Direct");
+        assert_cmpint (back.colors.length, CompareOperator.EQ, 1);
+        assert_cmpint64 ((int64) back.colors[0], CompareOperator.EQ, 5);
     } catch (Protocol.Error e) {
         assert_not_reached ();
     }
@@ -464,17 +495,17 @@ private void test_device () {
         FileUtils.get_data (Path.build_filename (Environment.get_variable ("FIXTURES") ?? "fixtures",
                                                  "keyboard.bin"), out data);
         var device = new Protocol.Reader (data).device ();
-        assert (device.name == "Debug Keyboard");
-        assert (device.led_count > 80);
-        assert (device.colors.length == device.led_count);
-        assert (device.find_per_led_mode () >= 0);
+        assert_cmpstr (device.name, CompareOperator.EQ, "Debug Keyboard");
+        assert_cmpint64 ((int64) device.led_count, CompareOperator.GT, 80);
+        assert_cmpint64 ((int64) device.colors.length, CompareOperator.EQ, (int64) device.led_count);
+        assert_cmpint (device.find_per_led_mode (), CompareOperator.GE, 0);
         uint in_zones = 0;
         foreach (unowned var zone in device.zones) {
             in_zones += zone.leds_count;
         }
 
-        assert (in_zones == device.led_count);
-        assert (device.zones[0].matrix.length == device.zones[0].matrix_width * device.zones[0].matrix_height);
+        assert_true (in_zones == device.led_count);
+        assert_cmpint64 ((int64) device.zones[0].matrix.length, CompareOperator.EQ, (int64) (device.zones[0].matrix_width * device.zones[0].matrix_height));
     } catch (Error e) {
         error ("%s", e.message);
     }
@@ -501,68 +532,72 @@ private void test_palettes () {
     var blue = Colors.rgb (0, 0, 255);
 
     // Only schemes we know, or two to five valid colors, are accepted
-    assert (Palettes.resolve ("sunset").length >= 2);
-    assert (Palettes.resolve ("nonsense") == null);
-    assert (Palettes.resolve ("") == null);
-    assert (Palettes.resolve ("custom:#ff0000") == null);
-    assert (Palettes.resolve ("custom:#ff0000,#0000ff").length == 2);
-    assert (Palettes.resolve ("custom:#ff0000,#00000g") == null);
-    assert (Palettes.resolve ("custom:#111111,#222222,#333333,#444444,#555555,#666666") == null);
+    assert_cmpint (Palettes.resolve ("sunset").length, CompareOperator.GE, 2);
+    assert_null (Palettes.resolve ("nonsense"));
+    assert_null (Palettes.resolve (""));
+    assert_null (Palettes.resolve ("custom:#ff0000"));
+    assert_cmpint (Palettes.resolve ("custom:#ff0000,#0000ff").length, CompareOperator.EQ, 2);
+    assert_null (Palettes.resolve ("custom:#ff0000,#00000g"));
+    assert_null (Palettes.resolve ("custom:#111111,#222222,#333333,#444444,#555555,#666666"));
     foreach (unowned string id in Palettes.ids ()) {
         var stops = Palettes.resolve (id);
-        assert (stops != null && stops.length >= 2 && stops.length <= Palettes.MAX_STOPS);
+        assert_nonnull (stops);
+        assert_cmpint (stops.length, CompareOperator.GE, 2);
+        assert_cmpint64 ((int64) stops.length, CompareOperator.LE, (int64) Palettes.MAX_STOPS);
     }
 
     // Blending reaches both ends and the middle, and looping comes back to the start
     uint32[] two = { red, blue };
-    assert (Palettes.sample (two, 0, false) == red);
-    assert (Palettes.sample (two, 1, false) == blue);
-    assert (Palettes.sample (two, 0.5, false) == Colors.rgb (128, 0, 128));
-    assert (Palettes.sample (two, 0, true) == red);
-    assert (Palettes.sample (two, 0.5, true) == blue);
-    assert (Palettes.sample (two, 0.25, true) == Palettes.sample (two, 1.25, true));
-    assert (Palettes.custom (two) == "custom:#ff0000,#0000ff");
+    assert_true (Palettes.sample (two, 0, false) == red);
+    assert_true (Palettes.sample (two, 1, false) == blue);
+    assert_true (Palettes.sample (two, 0.5, false) == Colors.rgb (128, 0, 128));
+    assert_true (Palettes.sample (two, 0, true) == red);
+    assert_true (Palettes.sample (two, 0.5, true) == blue);
+    assert_true (Palettes.sample (two, 0.25, true) == Palettes.sample (two, 1.25, true));
+    assert_cmpstr (Palettes.custom (two), CompareOperator.EQ, "custom:#ff0000,#0000ff");
 
     // Settings: a scheme replaces the color, a color replaces the scheme, junk is ignored
     var settings = settings_from ("""{"palette":"ocean"}""");
-    assert (settings.palette == "ocean");
+    assert_cmpstr (settings.palette, CompareOperator.EQ, "ocean");
     settings.merge (json_parse_object ("""{"palette":"nonsense"}"""));
-    assert (settings.palette == "ocean");
+    assert_cmpstr (settings.palette, CompareOperator.EQ, "ocean");
     settings.merge (json_parse_object ("""{"color":"#00ff00"}"""));
-    assert (settings.palette == "");
+    assert_cmpstr (settings.palette, CompareOperator.EQ, "");
     settings.merge (json_parse_object ("""{"palette":"fire","zones":{"1":{"palette":"ice"}}}"""));
-    assert (settings.palette_for_zone (0) == "fire" && settings.palette_for_zone (1) == "ice");
+    assert_cmpstr (settings.palette_for_zone (0), CompareOperator.EQ, "fire");
+    assert_cmpstr (settings.palette_for_zone (1), CompareOperator.EQ, "ice");
     settings.merge (json_parse_object ("""{"zones":{"1":{"color":"#ff0000"}}}"""));
-    assert (settings.palette_for_zone (1) == "");
+    assert_cmpstr (settings.palette_for_zone (1), CompareOperator.EQ, "");
     settings.merge (json_parse_object ("""{"zones":{"1":{"palette":"ice"}}}"""));
     var again = new DeviceSettings ();
     again.merge (settings.to_json ());
     again.merge (json_parse_object (json_to_string (settings.to_json ())));
-    assert (json_to_string (again.to_json ()) == json_to_string (settings.to_json ()));
+    assert_true (json_to_string (again.to_json ()) == json_to_string (settings.to_json ()));
 
     // Any number of lights gets the whole scheme, first light to last
     var scheme = settings_from ("""{"palette":"custom:#ff0000,#0000ff","effect":"solid"}""");
     foreach (var count in new uint[] { 2, 8, 16, 64 }) {
         var frame = Effects.render (strip (count), scheme, 0, {}, 1.0);
-        assert (frame.length == count);
-        assert (frame[0] == red);
-        assert (frame[count - 1] == blue);
+        assert_cmpint64 ((int64) frame.length, CompareOperator.EQ, (int64) count);
+        assert_true (frame[0] == red);
+        assert_true (frame[count - 1] == blue);
     }
 
     // A light the user painted keeps its color
     scheme.merge (json_parse_object ("""{"leds":{"1":"#00ff00"}}"""));
     var painted = Effects.render (strip (4), scheme, 0, {}, 1.0);
-    assert (painted[1] == Colors.rgb (0, 255, 0));
-    assert (painted[0] == red && painted[3] == blue);
+    assert_true (painted[1] == Colors.rgb (0, 255, 0));
+    assert_true (painted[0] == red);
+    assert_true (painted[3] == blue);
 
     // The sweep moves the scheme round the strip: it differs in time but each frame covers the scheme's colors
     scheme.merge (json_parse_object ("""{"effect":"gradient","leds":{"1":null}}"""));
     var first = Effects.render (strip (16), scheme, 0, {}, 1.0);
     var later = Effects.render (strip (16), scheme, 2.0, {}, 1.0);
-    assert (first[0] != later[0]);
+    assert_true (first[0] != later[0]);
     foreach (var effect in SOFTWARE_EFFECTS) {
         scheme.effect = effect;
-        assert (Effects.render (strip (16), scheme, 1.25, { 0.5, 0.5, 0.5, 0.5 }, 1.0).length == 16);
+        assert_cmpint (Effects.render (strip (16), scheme, 1.25, { 0.5, 0.5, 0.5, 0.5 }, 1.0).length, CompareOperator.EQ, 16);
     }
 }
 
@@ -591,7 +626,7 @@ private void test_key_survives_resize () {
 
     Engine.assign_keys (before);
     Engine.assign_keys (after);
-    assert (before[0].key == after[0].key);
+    assert_true (before[0].key == after[0].key);
 }
 
 public int main (string[] args) {
