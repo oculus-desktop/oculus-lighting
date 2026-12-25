@@ -19,6 +19,9 @@ public class Lighting.DevicePage : Switchboard.SettingsPage {
             client: client,
             key: key,
             title: title,
+            description: key == "" ?
+                _("Choose the colors and effects for all your lights.") :
+                _("Choose the colors and effects for this device's lights."),
             icon: new ThemedIcon (icon_name),
             activatable: true,
             show_end_title_buttons: true

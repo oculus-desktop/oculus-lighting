@@ -23,7 +23,7 @@ public class Lighting.DevicesView : Gtk.Box {
         headerbar.add_css_class (Granite.STYLE_CLASS_FLAT);
 
         placeholder = new Granite.Placeholder (_("Looking for Lights…")) {
-            icon = new ThemedIcon ("preferences-color"),
+            icon = new ThemedIcon ("com.oculusdesktop.settings.lighting"),
             vexpand = true
         };
 
@@ -126,7 +126,7 @@ public class Lighting.DevicesView : Gtk.Box {
 
         if (client.devices.length > 0) {
             if (!pages.contains ("")) {
-                add_page (new DevicePage (client, "", _("All Devices"), "preferences-color"));
+                add_page (new DevicePage (client, "", _("All Devices"), "com.oculusdesktop.settings.lighting"));
             }
 
             foreach (unowned var info in client.devices) {

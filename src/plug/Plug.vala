@@ -18,7 +18,7 @@ public class Lighting.Plug : Switchboard.Plug {
             code_name: "com.oculusdesktop.settings.lighting",
             display_name: _("Lighting"),
             description: _("Set the colors of keyboard and computer lights"),
-            icon: "preferences-color",
+            icon: "com.oculusdesktop.settings.lighting",
             supported_settings: settings
         );
     }

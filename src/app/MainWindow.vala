@@ -89,7 +89,7 @@ public class Lighting.MainWindow : Gtk.ApplicationWindow {
         };
 
         placeholder = new Granite.Placeholder (_("Looking for Lights…")) {
-            icon = new ThemedIcon ("preferences-color"),
+            icon = new ThemedIcon ("com.oculusdesktop.settings.lighting"),
             vexpand = true
         };
         var empty_header = new Gtk.HeaderBar () {

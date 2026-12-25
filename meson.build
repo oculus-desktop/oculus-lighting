@@ -53,3 +53,6 @@ endif
 if get_option('app')
     subdir('data/app')
 endif
+if get_option('plug') or get_option('app')
+    subdir('data/icons')
+endif
