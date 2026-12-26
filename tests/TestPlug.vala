@@ -79,11 +79,32 @@ private void test_states () {
     backend.stop ();
 }
 
-private void test_pages () {
-    var backend = new Fake.Daemon ();
-    var view = new DevicesView ();
-    var window = Widgets.present (view, 900, 700);
+/* The page open on the usual devices, in front of a service of its own */
+private Fake.Daemon? backend = null;
+private DevicesView? view = null;
+private Gtk.Window? window = null;
+
+private void page_up () {
+    backend = new Fake.Daemon ();
+    view = new DevicesView ();
+    window = Widgets.present (view, 900, 700);
     Support.wait_until (() => Widgets.all (view, typeof (DevicePage)).length == 4, "the pages");
+}
+
+private void page_down () {
+    // GLib also calls this for a case it frees without having run it (-p, a subprocess)
+    if (backend == null) {
+        return;
+    }
+
+    window.destroy ();
+    backend.stop ();
+    window = null;
+    view = null;
+    backend = null;
+}
+
+private void test_pages () {
     var all = page (view, "");
     var keyboard = page (view, backend.key ("Test Keyboard"));
     Support.wait_until (() => all.status == "3 devices", "the status");
@@ -127,8 +148,6 @@ private void test_pages () {
     backend.server.send (0, Protocol.Packet.DEVICE_LIST_UPDATED, {});
     Support.wait_until (() => Widgets.all (view, typeof (DevicePage)).length == 3, "the page to go");
     Support.wait_until (() => all.status == "2 devices", "the count");
-    window.destroy ();
-    backend.stop ();
 }
 
 private void test_app_button () {
@@ -140,10 +159,6 @@ sleep 0.3
 if [ -e '%s' ]; then echo 'error: no network' >&2; exit 1; fi
 """.printf (calls, fail));
 
-    var backend = new Fake.Daemon ();
-    var view = new DevicesView ();
-    var window = Widgets.present (view, 900, 700);
-    Support.wait_until (() => Widgets.all (view, typeof (DevicePage)).length == 4, "the pages");
     var all = page (view, "");
     var button = app_button (all);
     assert_cmpstr (button.label, CompareOperator.EQ, "Install Lighting App");
@@ -188,8 +203,6 @@ if [ -e '%s' ]; then echo 'error: no network' >&2; exit 1; fi
     Support.wait_until (() => app_button (all).label == "Customize in Lighting…", "the app to be seen", 30);
     app_button (all).clicked ();
     Support.wait_until (() => FileUtils.test (opened, FileTest.EXISTS), "the app to open");
-    window.destroy ();
-    backend.stop ();
 }
 
 public int main (string[] args) {
@@ -207,8 +220,10 @@ public int main (string[] args) {
     Granite.init ();
     Test.add_func ("/plug/plug", test_plug);
     Test.add_func ("/plug/states", test_states);
-    Test.add_func ("/plug/pages", test_pages);
-    Test.add_func ("/plug/app-button", test_app_button);
+    var shown = new TestSuite ("plug");
+    shown.add (new TestCase ("pages", page_up, test_pages, page_down));
+    shown.add (new TestCase ("app-button", page_up, test_app_button, page_down));
+    TestSuite.get_root ().add_suite ((owned) shown);
     var status = Test.run ();
     Support.finish ();
     return status;

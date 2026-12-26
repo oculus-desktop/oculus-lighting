@@ -9,12 +9,28 @@ using Lighting;
 private const string NAME = "com.oculusdesktop.Lighting1";
 private const string PATH = "/com/oculusdesktop/Lighting1";
 
+/* A fresh service in front of a fresh fake server for each case that asks for one */
+private Fake.Backend? backend = null;
+
+private void backend_up () {
+    backend = new Fake.Backend ();
+}
+
+private void backend_down () {
+    // GLib also calls this for a case it frees without having run it (-p, a subprocess)
+    if (backend == null) {
+        return;
+    }
+
+    backend.stop ();
+    backend = null;
+}
+
 private void change (Fake.Backend backend, string device, string json) {
     backend.engine.update (backend.engine.find (backend.key (device)), json_parse_object (json));
 }
 
 private void test_applies_settings () {
-    var backend = new Fake.Backend ();
     var server = backend.server;
     // Nothing is written to a device the user has not touched
     assert_cmpint64 ((int64) server.count (Protocol.Packet.UPDATE_MODE), CompareOperator.EQ, 0);
@@ -49,11 +65,9 @@ private void test_applies_settings () {
     assert_true (server.mode (3).colors[0] == Colors.rgb (0, 0, 255));
     change (backend, "Test Mouse", """{"on":false}""");
     Support.wait_until (() => server.mode (3).name == "Off", "the mouse off");
-    backend.stop ();
 }
 
 private void test_resizes_header () {
-    var backend = new Fake.Backend ();
     var key = backend.key ("Test Board");
     change (backend, "Test Board", """{"color":"#ff0000","sizes":{"0":12,"9":3}}""");
     Support.wait_until (() => backend.server.leds (2).length == 14, "the longer header");
@@ -61,11 +75,9 @@ private void test_resizes_header () {
     // Resizing does not make it another device
     assert_true (backend.key ("Test Board") == key);
     assert_cmpint64 ((int64) backend.server.count (Protocol.Packet.RESIZE_ZONE), CompareOperator.EQ, 1);
-    backend.stop ();
 }
 
 private void test_animates () {
-    var backend = new Fake.Backend ();
     var server = backend.server;
     change (backend, "Test Keyboard", """{"effect":"rainbow","speed":100}""");
     Support.wait_until (() => server.count (Protocol.Packet.UPDATE_LEDS) >= 4, "frames");
@@ -87,22 +99,18 @@ private void test_animates () {
     var still = server.count (Protocol.Packet.UPDATE_LEDS);
     Support.wait_ms (200);
     assert_true (server.count (Protocol.Packet.UPDATE_LEDS) == still);
-    backend.stop ();
 }
 
 private void test_waits_for_slow_device () {
-    var backend = new Fake.Backend ();
     var server = backend.server;
     server.acknowledge = false;
     change (backend, "Test Keyboard", """{"effect":"rainbow","speed":100}""");
     Support.wait_ms (300);
     // The mode and the first frame, and no more until the device has caught up
     assert_cmpint64 ((int64) server.count (Protocol.Packet.UPDATE_LEDS), CompareOperator.EQ, 1);
-    backend.stop ();
 }
 
 private void test_follows_the_server () {
-    var backend = new Fake.Backend ();
     var server = backend.server;
     var engine = backend.engine;
     uint changes = 0;
@@ -124,7 +132,6 @@ private void test_follows_the_server () {
     assert_cmpint (engine.devices.length, CompareOperator.EQ, 0);
     assert_false (engine.detecting);
     Support.wait_until (() => server.connections == 2 && engine.devices.length == 2, "a reconnect");
-    backend.stop ();
 }
 
 private void test_refuses_bad_server () {
@@ -209,7 +216,6 @@ private DBusConnection other_connection () {
 }
 
 private void test_bus_interface () {
-    var backend = new Fake.Backend ();
     var bus = other_connection ();
     var said = new GenericSet<string> (str_hash, str_equal);
     bus.signal_subscribe (null, "org.freedesktop.DBus.Properties", "PropertiesChanged", PATH, null,
@@ -288,7 +294,6 @@ private void test_bus_interface () {
     ok (bus, "SetDetectSmbus", new Variant ("(b)", false));
     Support.wait_ms (100);
     assert_cmpint64 ((int64) backend.server.count (Protocol.Packet.RESCAN), CompareOperator.EQ, 1);
-    backend.stop ();
 }
 
 private struct Subject {
@@ -334,27 +339,51 @@ private class FakeUser : Object {
     public string state { get; set; default = "online"; }
 }
 
-private void test_who_may_change () {
-    var polkit = new FakePolkit ();
-    var logind = new FakeLogind ();
-    var user = new FakeUser ();
-    var system = other_connection ();
+/* A service that checks its callers, with stand-ins for polkit and logind on the system bus */
+private FakePolkit? polkit = null;
+private FakeLogind? logind = null;
+private FakeUser? user = null;
+private DBusConnection? system_bus = null;
+private uint[] system_names;
+
+private void permission_up () {
+    polkit = new FakePolkit ();
+    logind = new FakeLogind ();
+    user = new FakeUser ();
+    system_bus = other_connection ();
     var names = 0;
     try {
-        system.register_object ("/org/freedesktop/PolicyKit1/Authority", polkit);
-        system.register_object ("/org/freedesktop/login1", logind);
-        system.register_object ("/org/freedesktop/login1/user/test", user);
+        system_bus.register_object ("/org/freedesktop/PolicyKit1/Authority", polkit);
+        system_bus.register_object ("/org/freedesktop/login1", logind);
+        system_bus.register_object ("/org/freedesktop/login1/user/test", user);
     } catch (IOError e) {
         error ("%s", e.message);
     }
 
-    uint[] name_ids = {};
+    system_names = {};
     foreach (unowned string name in new string[] { "org.freedesktop.PolicyKit1", "org.freedesktop.login1" }) {
-        name_ids += Bus.own_name_on_connection (system, name, BusNameOwnerFlags.NONE, () => { names++; });
+        system_names += Bus.own_name_on_connection (system_bus, name, BusNameOwnerFlags.NONE, () => { names++; });
     }
 
     Support.wait_until (() => names == 2, "the fake system services");
-    var backend = new Fake.Backend (true);
+    backend = new Fake.Backend (true);
+}
+
+private void permission_down () {
+    // GLib also calls this for a case it frees without having run it (-p, a subprocess)
+    if (system_bus == null) {
+        return;
+    }
+
+    backend_down ();
+    foreach (var id in system_names) {
+        Bus.unown_name (id);
+    }
+
+    system_bus = null;
+}
+
+private void test_who_may_change () {
     var bus = other_connection ();
 
     var everything = new Variant ("(@ass)", keys ({}), """{"color":"#ff0000"}""");
@@ -385,10 +414,6 @@ private void test_who_may_change () {
     ok (bus, "FeedAudioSources", sources);
     assert_true (logind.asked == asked);
     assert_true (backend.service.audio_sources.contains ("Speakers"));
-    backend.stop ();
-    foreach (var id in name_ids) {
-        Bus.unown_name (id);
-    }
 }
 
 /* The client the Settings page and the app use */
@@ -539,14 +564,18 @@ public int main (string[] args) {
     Test.init (ref args);
     // Losing the server is warned about, and is what some of these are for
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
-    Test.add_func ("/engine/applies", test_applies_settings);
-    Test.add_func ("/engine/resize", test_resizes_header);
-    Test.add_func ("/engine/animates", test_animates);
-    Test.add_func ("/engine/slow-device", test_waits_for_slow_device);
-    Test.add_func ("/engine/server", test_follows_the_server);
+    var engine = new TestSuite ("engine");
+    engine.add (new TestCase ("applies", backend_up, test_applies_settings, backend_down));
+    engine.add (new TestCase ("resize", backend_up, test_resizes_header, backend_down));
+    engine.add (new TestCase ("animates", backend_up, test_animates, backend_down));
+    engine.add (new TestCase ("slow-device", backend_up, test_waits_for_slow_device, backend_down));
+    engine.add (new TestCase ("server", backend_up, test_follows_the_server, backend_down));
+    TestSuite.get_root ().add_suite ((owned) engine);
     Test.add_func ("/engine/bad-server", test_refuses_bad_server);
-    Test.add_func ("/service/interface", test_bus_interface);
-    Test.add_func ("/service/permission", test_who_may_change);
+    var service = new TestSuite ("service");
+    service.add (new TestCase ("interface", backend_up, test_bus_interface, backend_down));
+    service.add (new TestCase ("permission", permission_up, test_who_may_change, permission_down));
+    TestSuite.get_root ().add_suite ((owned) service);
     Test.add_func ("/store/damaged", test_damaged_state);
     // Last: a client stays on the bus once made, and asks some things without running the main loop, which would
     // stall a service living in this process

@@ -414,7 +414,7 @@ private MainWindow open_window (Gtk.Application application) {
     return window;
 }
 
-private void test_window_states (Gtk.Application application) {
+private void test_window_states () {
     // No service at all
     var window = open_window (application);
     Support.wait_until (() => Widgets.has_text (window, "Lighting Is Not Available"), "no service");
@@ -444,12 +444,49 @@ private void only (Gtk.ListBox list, string name) {
     list.select_row (row (list, name));
 }
 
-private void test_window (Gtk.Application application) {
-    var backend = new Fake.Daemon ();
-    var window = open_window (application);
-    var list = (Gtk.ListBox) Widgets.one (window, typeof (Gtk.ListBox));
+/* A service of its own for a case, and the window it has open on that service's devices */
+private Gtk.Application application;
+private Fake.Daemon? backend = null;
+private MainWindow? window = null;
+private Gtk.ListBox? list = null;
+private DevicePane? pane = null;
+
+private void daemon_up () {
+    backend = new Fake.Daemon ();
+}
+
+private void daemon_down () {
+    // GLib also calls this for a case it frees without having run it (-p, a subprocess)
+    if (backend == null) {
+        return;
+    }
+
+    backend.stop ();
+    backend = null;
+}
+
+private void window_up () {
+    daemon_up ();
+    window = open_window (application);
+    list = (Gtk.ListBox) Widgets.one (window, typeof (Gtk.ListBox));
     Support.wait_until (() => list.get_row_at_index (2) != null, "the devices");
-    var pane = (DevicePane) Widgets.one (window, typeof (DevicePane));
+    pane = (DevicePane) Widgets.one (window, typeof (DevicePane));
+}
+
+private void window_down () {
+    // GLib also calls this for a case it frees without having run it (-p, a subprocess)
+    if (window == null) {
+        return;
+    }
+
+    window.destroy ();
+    window = null;
+    list = null;
+    pane = null;
+    daemon_down ();
+}
+
+private void test_window () {
     var on = (Gtk.Switch) Widgets.one (pane, typeof (Gtk.Switch));
     var controls = (EffectControls) Widgets.one (pane, typeof (EffectControls));
     var canvas = (DeviceCanvas) Widgets.one (pane, typeof (DeviceCanvas));
@@ -565,8 +602,6 @@ private void test_window (Gtk.Application application) {
     Support.wait_until (() => Widgets.has_text (pane, "Select a Device"), "nothing selected");
     assert_false (controls.visible);
     assert_false (on.visible);
-    window.destroy ();
-    backend.stop ();
 }
 
 private FindEndDialog dialog () {
@@ -593,12 +628,7 @@ private int white (DeviceSettings settings) {
     return found;
 }
 
-private void test_find_end (Gtk.Application application) {
-    var backend = new Fake.Daemon ();
-    var window = open_window (application);
-    var list = (Gtk.ListBox) Widgets.one (window, typeof (Gtk.ListBox));
-    Support.wait_until (() => list.get_row_at_index (2) != null, "the devices");
-    var pane = (DevicePane) Widgets.one (window, typeof (DevicePane));
+private void test_find_end () {
     only (list, "Test Board");
     Support.wait_until (() => Widgets.has_text (pane, "Test Board"), "the board");
     foreach (unowned var widget in Widgets.all (pane, typeof (Gtk.ToggleButton))) {
@@ -659,8 +689,6 @@ private void test_find_end (Gtk.Application application) {
     Widgets.button (again, "Cancel").clicked ();
     Support.wait_until (() => backend.settings ("Test Board").sizes[0] == 4
                               && white (backend.settings ("Test Board")) == -1, "cancelled");
-    window.destroy ();
-    backend.stop ();
 }
 
 /* The built app, started on the private bus */
@@ -671,7 +699,6 @@ private void test_program () {
         var compile = new Subprocess (SubprocessFlags.NONE, "glib-compile-schemas", "--targetdir", schemas,
                                       Environment.get_variable ("LIGHTING_SCHEMAS"));
         compile.wait_check ();
-        var backend = new Fake.Daemon ();
         var launcher = new SubprocessLauncher (SubprocessFlags.NONE);
         launcher.setenv ("GSETTINGS_SCHEMA_DIR", schemas, true);
         var app = launcher.spawnv ({ Environment.get_variable ("LIGHTING_APP") });
@@ -688,7 +715,6 @@ private void test_program () {
         app.wait_async.begin (null, () => { ended = true; });
         Support.wait_until (() => ended, "the app to quit");
         assert_true (app.get_successful ());
-        backend.stop ();
     } catch (Error e) {
         error ("%s", e.message);
     }
@@ -704,7 +730,7 @@ public int main (string[] args) {
     Widgets.provide_accounts ();
     Adw.init ();
     Granite.init ();
-    var application = new Gtk.Application ("com.oculusdesktop.LightingTest", ApplicationFlags.NON_UNIQUE);
+    application = new Gtk.Application ("com.oculusdesktop.LightingTest", ApplicationFlags.NON_UNIQUE);
     try {
         application.register ();
     } catch (Error e) {
@@ -716,10 +742,12 @@ public int main (string[] args) {
     Test.add_func ("/widgets/effect-controls", test_effect_controls);
     Test.add_func ("/widgets/device-kinds", test_device_kinds);
     Test.add_func ("/app/canvas", test_canvas);
-    Test.add_data_func ("/app/window-states", () => test_window_states (application));
-    Test.add_data_func ("/app/window", () => test_window (application));
-    Test.add_data_func ("/app/find-end", () => test_find_end (application));
-    Test.add_func ("/app/program", test_program);
+    Test.add_func ("/app/window-states", test_window_states);
+    var app = new TestSuite ("app");
+    app.add (new TestCase ("window", window_up, test_window, window_down));
+    app.add (new TestCase ("find-end", window_up, test_find_end, window_down));
+    app.add (new TestCase ("program", daemon_up, test_program, daemon_down));
+    TestSuite.get_root ().add_suite ((owned) app);
     var status = Test.run ();
     Support.finish ();
     return status;
