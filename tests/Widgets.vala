@@ -125,7 +125,15 @@ namespace Widgets {
         var width = widget.get_width ();
         var height = widget.get_height ();
         var paintable = new Gtk.WidgetPaintable (widget);
-        // The paintable catches up with the widget on the next frame
+        // The paintable holds what the last frame drew, so wait for a new one to be painted. A busy machine can take
+        // longer over that than any fixed delay.
+        var clock = widget.get_frame_clock ();
+        var painted = false;
+        var handler = clock.after_paint.connect (() => painted = true);
+        widget.queue_draw ();
+        Support.wait_until (() => painted, "a frame");
+        clock.disconnect (handler);
+        // And the paintable takes it over shortly after
         Support.wait_ms (100);
         var snapshot = new Gtk.Snapshot ();
         paintable.snapshot (snapshot, width, height);
