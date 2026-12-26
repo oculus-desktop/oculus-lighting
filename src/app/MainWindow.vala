@@ -100,6 +100,11 @@ public class Lighting.MainWindow : Gtk.ApplicationWindow {
         empty.append (empty_header);
         empty.append (placeholder);
 
+        // Stained Glass lets the window be see-through, so what is not a header bar or the sidebar is painted
+        add_css_class ("glass");
+        empty.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
+        pane.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
+
         stack = new Gtk.Stack ();
         stack.add_named (empty, "empty");
         stack.add_named (paned, "devices");
