@@ -36,6 +36,7 @@ if get_option('plug') or get_option('app')
     ui_deps = common_deps + [
         dependency('gtk4', version: '>=4.14'),
         dependency('granite-7', version: '>=7.6.0'),
+        dependency('marble-7'),
     ]
 endif
 

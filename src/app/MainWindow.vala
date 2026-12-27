@@ -69,7 +69,7 @@ public class Lighting.MainWindow : Gtk.ApplicationWindow {
         sidebar_header.add_css_class (Granite.STYLE_CLASS_FLAT);
 
         var sidebar = new Gtk.Box (VERTICAL, 0);
-        sidebar.add_css_class (Granite.STYLE_CLASS_SIDEBAR);
+        Marble.Flat.sidebar (sidebar);
         sidebar.append (sidebar_header);
         sidebar.append (new Gtk.ScrolledWindow () {
             child = list,
@@ -100,10 +100,11 @@ public class Lighting.MainWindow : Gtk.ApplicationWindow {
         empty.append (empty_header);
         empty.append (placeholder);
 
-        // Stained Glass lets the window be see-through, so what is not a header bar or the sidebar is painted
+        // Stained Glass lets the window be see-through, so what is not the sidebar is painted; a flat page is one pane
+        // of glass with its header
         add_css_class ("glass");
-        empty.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
-        pane.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
+        Marble.Flat.page (empty);
+        Marble.Flat.page (pane);
 
         stack = new Gtk.Stack ();
         stack.add_named (empty, "empty");
