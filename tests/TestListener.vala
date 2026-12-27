@@ -81,8 +81,8 @@ private void test_listens () {
     var tone = Path.build_filename (dir, "tone.raw");
     Support.write_file (dump, DUMP);
 
-    // A second of a 440 Hz tone, then silence from a recorder that stays open
-    var samples = new uint8[Spectrum.RATE * 2];
+    // A second of a 440 Hz tone, then three of silence from a recorder that stays open
+    var samples = new uint8[Spectrum.RATE * 2 * 4];
     for (int i = 0; i < Spectrum.RATE; i++) {
         var value = (int16) (16000 * Math.sin (2 * Math.PI * 440 * i / Spectrum.RATE));
         samples[i * 2] = (uint8) value;
@@ -143,6 +143,13 @@ fi
     assert_true (last_recording ().contains ("stream.capture.sink = true"));
     assert_false (last_recording ().contains ("--target"));
     assert_cmpfloat (service.loudest, CompareOperator.EQ, 1.0);
+    // Passive: listening does not keep the sound card awake
+    assert_true (last_recording ().contains ("node.passive = true"));
+    // 120 blocks arrive: the tone, its tail and a second of silence are sent, and the rest of the silence is not
+    Support.wait_ms (500);
+    var sent = service.fed;
+    assert_cmpint64 ((int64) sent, CompareOperator.GE, 60);
+    assert_cmpint64 ((int64) sent, CompareOperator.LT, 100);
 
     // A microphone the user picked
     service.audio_source = "webcam";
@@ -150,6 +157,8 @@ fi
     Support.wait_until (() => lines (recordings ()) == 2, "the chosen input");
     assert_true (last_recording ().contains ("--target webcam"));
     assert_false (last_recording ().contains ("capture.sink"));
+    // A microphone runs only while something captures from it
+    assert_false (last_recording ().contains ("node.passive"));
 
     // One program: connected to nothing by itself, then linked to its streams
     service.audio_source = "app:Player";

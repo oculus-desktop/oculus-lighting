@@ -12,6 +12,9 @@ namespace Lighting {
         private const string PATH = "/com/oculusdesktop/Lighting1";
         /* How often to look for audio that came or went, while listening */
         private const uint SCAN_SECONDS = 4;
+        /* A second of silent blocks. The service takes levels it no longer hears from as silence, so there is no need
+         * to go on sending zeros. */
+        private const uint SILENT_BLOCKS = Spectrum.RATE / Spectrum.SAMPLES;
 
         private DBusConnection bus;
         private Subprocess? recorder;
@@ -28,6 +31,7 @@ namespace Lighting {
         private string published = "";
         private uint scan_source = 0;
         private bool scanning = false;
+        private uint silent_blocks = 0;
 
         public Listener (DBusConnection bus) {
             this.bus = bus;
@@ -210,9 +214,10 @@ namespace Lighting {
                 arguments += heard;
             }
 
-            // The monitor of an output, not a source: with no target it follows the default output as that changes
+            // The monitor of an output, not a source: with no target it follows the default output as that changes.
+            // Passive, so that listening alone does not keep the sound card awake: it hears whatever makes it run.
             if (kind == KIND_MONITOR) {
-                properties = "stream.capture.sink = true " + properties;
+                properties = "stream.capture.sink = true node.passive = true " + properties;
             }
 
             arguments += "-P";
@@ -227,6 +232,7 @@ namespace Lighting {
             }
 
             cancellable = new Cancellable ();
+            silent_blocks = 0;
             read.begin (recorder.get_stdout_pipe (), cancellable);
             if (kind == KIND_APP) {
                 // The recorder's ports take a moment to appear
@@ -249,6 +255,22 @@ namespace Lighting {
             }
         }
 
+        private bool worth_sending (double[] levels) {
+            foreach (var level in levels) {
+                if (level > 0) {
+                    silent_blocks = 0;
+                    return true;
+                }
+            }
+
+            if (silent_blocks >= SILENT_BLOCKS) {
+                return false;
+            }
+
+            silent_blocks++;
+            return true;
+        }
+
         private async void read (InputStream input, Cancellable stopping) {
             var buffer = new uint8[Spectrum.SAMPLES * 2];
             try {
@@ -265,6 +287,10 @@ namespace Lighting {
                     }
 
                     var levels = spectrum.levels (samples);
+                    if (!worth_sending (levels)) {
+                        continue;
+                    }
+
                     var values = new Variant[levels.length];
                     for (int i = 0; i < levels.length; i++) {
                         values[i] = new Variant.double (levels[i]);
