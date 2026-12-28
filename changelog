@@ -1,0 +1,47 @@
+* Sun Dec 27 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-15
+- fix: let the sound card sleep and stop sending silence
+
+* Sun Dec 27 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-14
+- feat: see-through flat pages under Stained Glass, with Marble
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-13
+- feat: let the header and sidebar be see-through under Stained Glass
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-12
+- test: wait for a painted frame before looking at what a widget drew
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-11
+- test: give engine, service and window cases their fake backends from GLib fixtures
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-10
+- test: cover the service, listener and windows against fake hardware
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-9
+- ci: release from a green main
+- ci: run tests on pushes and pull requests
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-8
+- Give the Lighting page its own icon and describe each device
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-7
+- Fix the Lighting app and Settings page crashing at start, and find audio sources when a device name is not valid text
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-6
+- Choose which audio source the music effects follow (including another computer's), delay and gain for the music, and a live level meter
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-5
+- Say on the Settings page when a header needs its number of lights set in the Lighting app
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-4
+- Color schemes for every color effect, Find the End for the number of lights, and livelier music effects (Color Pulse,
+  Rainbow Pulse, Sensitivity)
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-3
+- Keep a device's saved settings when an ARGB zone is resized, which made the app flip between on and off
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-2
+- Install the Lighting app from the Settings page
+
+* Mon Dec 14 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-1
+- Initial package
+
