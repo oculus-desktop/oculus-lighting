@@ -37,7 +37,7 @@ public class Lighting.DevicePane : Gtk.Box {
         title_label = new Gtk.Label ("") {
             ellipsize = END
         };
-        title_label.add_css_class (Granite.STYLE_CLASS_TITLE_LABEL);
+        title_label.add_css_class ("title");
         on_switch = new Gtk.Switch () {
             valign = CENTER,
             tooltip_text = _("Lights on")
@@ -48,7 +48,7 @@ public class Lighting.DevicePane : Gtk.Box {
             title_widget = title_label,
             show_title_buttons = false
         };
-        header.add_css_class (Granite.STYLE_CLASS_FLAT);
+        header.add_css_class ("flat");
         header.pack_end (new Gtk.WindowControls (END));
         header.pack_end (on_switch);
         append (header);
@@ -56,7 +56,7 @@ public class Lighting.DevicePane : Gtk.Box {
         zone_box = new Gtk.Box (HORIZONTAL, 0) {
             halign = CENTER
         };
-        zone_box.add_css_class (Granite.STYLE_CLASS_LINKED);
+        zone_box.add_css_class ("linked");
 
         canvas = new DeviceCanvas ();
 

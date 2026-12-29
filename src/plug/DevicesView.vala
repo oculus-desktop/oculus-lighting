@@ -20,7 +20,7 @@ public class Lighting.DevicesView : Gtk.Box {
         var headerbar = new Adw.HeaderBar () {
             show_title = false
         };
-        headerbar.add_css_class (Granite.STYLE_CLASS_FLAT);
+        headerbar.add_css_class ("flat");
 
         placeholder = new Granite.Placeholder (_("Looking for Lights…")) {
             icon = new ThemedIcon ("com.oculusdesktop.settings.lighting"),
