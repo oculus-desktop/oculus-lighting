@@ -91,7 +91,7 @@ if get_option('services')
                               [widget_sources, files('tests/TestApp.vala', 'src/app/DeviceCanvas.vala',
                                                      'src/app/DevicePane.vala', 'src/app/FindEndDialog.vala',
                                                      'src/app/MainWindow.vala')],
-                              dependencies: ui_deps + [dependency('gio-unix-2.0'), dependency('libadwaita-1'), valac.find_library('posix')], build_by_default: false)
+                              dependencies: ui_deps + app_toolkit + [dependency('gio-unix-2.0'), dependency('libadwaita-1'), valac.find_library('posix')], build_by_default: false)
         test('app', test_app,
              env: test_env + ['LIGHTINGD=' + daemon_binary,
                               'LIGHTING_APP=' + meson.project_build_root() / 'src' / meson.project_name()],
@@ -103,7 +103,7 @@ if get_option('services')
                                [widget_sources, files('tests/TestPlug.vala', 'src/plug/AppInstaller.vala',
                                                       'src/plug/DevicePage.vala', 'src/plug/DevicesView.vala',
                                                       'src/plug/Plug.vala')],
-                               dependencies: ui_deps + [
+                               dependencies: ui_deps + plug_toolkit + [
                                    dependency('gio-unix-2.0'),
                                    valac.find_library('posix'),
                                    dependency('gee-0.8'),
