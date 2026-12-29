@@ -35,9 +35,12 @@ if get_option('plug') or get_option('app')
     )
     ui_deps = common_deps + [
         dependency('gtk4', version: '>=4.14'),
-        dependency('granite-7', version: '>=7.6.0'),
-        dependency('marble-7'),
     ]
+    # The app is on Granite 9. The settings page stays on Granite 7 for as long as System Settings, which loads it, does.
+    app_toolkit = [dependency('granite-9', version: '>=9.0.0', required: get_option('app')),
+                   dependency('marble-9', required: get_option('app'))]
+    plug_toolkit = [dependency('granite-7', version: '>=7.6.0', required: get_option('plug')),
+                    dependency('marble-7', required: get_option('plug'))]
 endif
 
 if get_option('plug')
@@ -51,7 +54,7 @@ if get_option('plug')
         'lighting',
         ui_sources + files('plug/AppInstaller.vala', 'plug/DevicePage.vala', 'plug/DevicesView.vala', 'plug/Plug.vala'),
         config_vala,
-        dependencies: ui_deps + [
+        dependencies: ui_deps + plug_toolkit + [
             dependency('gio-unix-2.0'),
             dependency('gee-0.8'),
             dependency('libadwaita-1'),
@@ -67,7 +70,7 @@ if get_option('app')
         meson.project_name(),
         ui_sources + files('app/Application.vala', 'app/DeviceCanvas.vala', 'app/DevicePane.vala', 'app/FindEndDialog.vala', 'app/MainWindow.vala'),
         config_vala,
-        dependencies: ui_deps + [dependency('libadwaita-1')],
+        dependencies: ui_deps + app_toolkit + [dependency('libadwaita-1')],
         install: true
     )
 endif

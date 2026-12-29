@@ -49,7 +49,7 @@ public class Lighting.MainWindow : Gtk.ApplicationWindow {
             selection_mode = MULTIPLE,
             vexpand = true
         };
-        list.add_css_class (Granite.STYLE_CLASS_SIDEBAR);
+        list.add_css_class ("sidebar");
         list.update_property (Gtk.AccessibleProperty.LABEL, _("Devices"), -1);
 
         var select_all = new Gtk.Button.with_label (_("Select All")) {
@@ -66,7 +66,7 @@ public class Lighting.MainWindow : Gtk.ApplicationWindow {
             title_widget = new Gtk.Label ("")
         };
         sidebar_header.pack_start (new Gtk.WindowControls (START));
-        sidebar_header.add_css_class (Granite.STYLE_CLASS_FLAT);
+        sidebar_header.add_css_class ("flat");
 
         var sidebar = new Gtk.Box (VERTICAL, 0);
         Marble.Flat.sidebar (sidebar);
@@ -95,7 +95,7 @@ public class Lighting.MainWindow : Gtk.ApplicationWindow {
         var empty_header = new Gtk.HeaderBar () {
             title_widget = new Gtk.Label ("")
         };
-        empty_header.add_css_class (Granite.STYLE_CLASS_FLAT);
+        empty_header.add_css_class ("flat");
         var empty = new Gtk.Box (VERTICAL, 0);
         empty.append (empty_header);
         empty.append (placeholder);

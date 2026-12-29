@@ -58,7 +58,7 @@ public class Lighting.FindEndDialog : Gtk.Window {
         where_label = new Gtk.Label ("") {
             halign = CENTER
         };
-        where_label.add_css_class (Granite.STYLE_CLASS_TITLE_LABEL);
+        where_label.add_css_class ("title");
 
         back_button = new Gtk.Button.with_label (_("Back"));
         next_button = new Gtk.Button.with_label (_("Next"));
@@ -68,14 +68,14 @@ public class Lighting.FindEndDialog : Gtk.Window {
         var steps = new Gtk.Box (HORIZONTAL, 6) {
             halign = CENTER
         };
-        steps.add_css_class (Granite.STYLE_CLASS_LINKED);
+        steps.add_css_class ("linked");
         steps.append (back_button);
         steps.append (play_button);
         steps.append (next_button);
 
         var cancel_button = new Gtk.Button.with_label (_("Cancel"));
         done_button = new Gtk.Button.with_label (_("This Is the Last One"));
-        done_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+        done_button.add_css_class ("suggested-action");
         var actions = new Gtk.Box (HORIZONTAL, 6) {
             halign = END
         };
