@@ -1,0 +1,3 @@
+# The app is built by its Flatpak manifest, not by the spec, so CI takes its toolkit from here
+pkgconfig(granite-9)
+pkgconfig(marble-9)
