@@ -39,12 +39,12 @@ if get_option('plug') or get_option('app')
     # The app is on Granite 9. The settings page stays on Granite 7 for as long as System Settings, which loads it, does.
     app_toolkit = [dependency('granite-9', version: '>=9.0.0', required: get_option('app')),
                    dependency('marble-9', required: get_option('app'))]
-    plug_toolkit = [dependency('granite-7', version: '>=7.6.0', required: get_option('plug')),
-                    dependency('marble-7', required: get_option('plug'))]
+    plug_toolkit = [dependency('granite-9', version: '>=9.0.0', required: get_option('plug')),
+                    dependency('marble-9', required: get_option('plug'))]
 endif
 
 if get_option('plug')
-    switchboard_dep = dependency('switchboard-3')
+    switchboard_dep = dependency('orbylissettings')
     plugsdir = switchboard_dep.get_variable(
         pkgconfig: 'plugsdir',
         pkgconfig_define: ['libdir', prefix / get_option('libdir')]

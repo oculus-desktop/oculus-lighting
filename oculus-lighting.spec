@@ -17,15 +17,15 @@ BuildRequires:  vala
 BuildRequires:  pkgconfig(gio-2.0)
 BuildRequires:  pkgconfig(gio-unix-2.0)
 BuildRequires:  pkgconfig(glib-2.0)
-BuildRequires:  pkgconfig(granite-7)
-BuildRequires:  pkgconfig(marble-7)
+BuildRequires:  pkgconfig(granite-9)
+BuildRequires:  pkgconfig(marble-9)
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(gee-0.8)
 BuildRequires:  pkgconfig(gudev-1.0)
 BuildRequires:  pkgconfig(json-glib-1.0)
 BuildRequires:  pkgconfig(libadwaita-1)
 BuildRequires:  pkgconfig(polkit-gobject-1)
-BuildRequires:  pkgconfig(switchboard-3)
+BuildRequires:  pkgconfig(orbylissettings)
 BuildRequires:  systemd-rpm-macros
 
 Requires:       openrgb >= 1.1-1.oculus1
@@ -87,7 +87,7 @@ Sets the color and effect of keyboard and computer lights in System Settings.
 
 %files -n oculus-settings-lighting
 %license LICENSE
-%{_libdir}/switchboard-3/hardware/liblighting.so
+%{_libdir}/orbylissettings/hardware/liblighting.so
 %{_datadir}/icons/hicolor/*/apps/com.oculusdesktop.settings.lighting.svg
 
 %changelog
